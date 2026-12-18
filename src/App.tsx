@@ -27,6 +27,7 @@ import {
 import 'rsuite/dist/rsuite.min.css'
 import './App.css'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { CustomersPage } from './modules/customers'
 import { ServicesPage } from './modules/services'
 
 const appointments = [
@@ -56,9 +57,14 @@ const appointments = [
 function App() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const activeKey = pathname.startsWith('/services') ? 'services' : 'agenda'
+  const activeKey = pathname.startsWith('/services')
+    ? 'services'
+    : pathname.startsWith('/customers')
+      ? 'patients'
+      : 'agenda'
   const setActiveKey = (key: string) => {
     if (key === 'services') void navigate('/services')
+    else if (key === 'patients') void navigate('/customers')
     else if (key === 'agenda') void navigate('/')
   }
   const [selectedDate, setSelectedDate] = useState(new Date(2026, 11, 17))
@@ -93,7 +99,7 @@ function App() {
                 Agenda
               </Nav.Item>
               <Nav.Item eventKey="patients" icon={<Peoples />}>
-                Pacientes
+                Clientes
               </Nav.Item>
               <Nav.Item eventKey="staff" icon={<UserInfo />}>
                 Profesionales
@@ -123,11 +129,19 @@ function App() {
       <Container className="main-container">
         <Header className="topbar">
           <div className="topbar-title">
-            <span>{activeKey === 'services' ? 'Servicios' : 'Agenda'}</span>
+            <span>
+              {activeKey === 'services'
+                ? 'Servicios'
+                : activeKey === 'patients'
+                  ? 'Clientes'
+                  : 'Agenda'}
+            </span>
             <small>
               {activeKey === 'services'
                 ? 'Administración de servicios'
-                : '17 de diciembre, 2026'}
+                : activeKey === 'patients'
+                  ? 'Administración de clientes'
+                  : '17 de diciembre, 2026'}
             </small>
           </div>
 
@@ -151,6 +165,7 @@ function App() {
 
         <Content className="page-content">
           <Routes>
+            <Route path="/customers" element={<CustomersPage />} />
             <Route path="/services" element={<ServicesPage />} />
             <Route path="*" element={
             <div className="agenda-page">
