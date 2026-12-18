@@ -20,6 +20,17 @@ export interface CreateAppointmentInput {
   appointmentTime: string
 }
 
+interface AvailableTime {
+  timeFormatted: string
+  valid: boolean
+  count: number
+}
+
+interface InstanceAvailability {
+  serviceInstanceId: number
+  availableTimes: AvailableTime[]
+}
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 ).replace(/\/+$/, '')
@@ -45,6 +56,37 @@ function isAppointmentView(value: unknown): value is AppointmentView {
     typeof appointment.confirmed === 'boolean' &&
     typeof appointment.time === 'number' &&
     typeof appointment.timeFormatted === 'string'
+  )
+}
+
+function isAvailableTime(value: unknown): value is AvailableTime {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const time = value as Record<string, unknown>
+  return (
+    typeof time.timeFormatted === 'string' &&
+    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time.timeFormatted) &&
+    typeof time.valid === 'boolean' &&
+    typeof time.count === 'number' &&
+    Number.isInteger(time.count) &&
+    time.count >= 0
+  )
+}
+
+function isInstanceAvailability(value: unknown): value is InstanceAvailability {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const instance = value as Record<string, unknown>
+  return (
+    typeof instance.serviceInstanceId === 'number' &&
+    Number.isInteger(instance.serviceInstanceId) &&
+    instance.serviceInstanceId > 0 &&
+    Array.isArray(instance.availableTimes) &&
+    instance.availableTimes.every(isAvailableTime)
   )
 }
 
@@ -77,6 +119,39 @@ export async function listAppointments(date: Date): Promise<AppointmentView[]> {
   }
 
   return appointments
+}
+
+export async function listAvailableAppointmentTimes(
+  date: Date,
+  serviceId: number,
+  serviceInstanceId: number,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const params = new URLSearchParams({
+    queryDate: formatQueryDate(date),
+    serviceId: String(serviceId),
+  })
+  const response = await request(`/api/schedule/instance-by?${params}`, {
+    signal,
+  })
+  const availability: unknown = await response.json()
+
+  if (
+    !Array.isArray(availability) ||
+    !availability.every(isInstanceAvailability)
+  ) {
+    throw new Error('El servidor devolvió horarios no válidos.')
+  }
+
+  return [
+    ...new Set(
+      availability
+        .filter((instance) => instance.serviceInstanceId === serviceInstanceId)
+        .flatMap((instance) => instance.availableTimes)
+        .filter((time) => time.valid && time.count > 0)
+        .map((time) => time.timeFormatted),
+    ),
+  ].sort()
 }
 
 export async function createAppointment(

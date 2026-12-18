@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, DatePicker, Form, Panel, SelectPicker } from 'rsuite'
 import esES from 'rsuite/esm/locales/es_ES'
-import { createAppointment } from './appointmentApi'
-import { getAppointmentDateFromState, formatAppointmentDate } from './appointmentDate'
+import { createAppointment, listAvailableAppointmentTimes } from './appointmentApi'
+import {
+  getAppointmentDateFromState,
+  formatAppointmentDate,
+  parseAppointmentDate,
+} from './appointmentDate'
 import { listCustomers, type Customer } from '../customers/customerApi'
 import {
   listServiceInstances,
@@ -21,6 +25,18 @@ interface AppointmentForm {
   appointmentTime: string
 }
 
+interface AvailabilityResult {
+  key: string
+  times: string[]
+  error: string
+}
+
+function getDateKey(date: Date | null): string | null {
+  return date && !Number.isNaN(date.getTime())
+    ? formatAppointmentDate(date)
+    : null
+}
+
 export function AppointmentFormPage() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -33,15 +49,33 @@ export function AppointmentFormPage() {
   const [serviceLoadAttempt, setServiceLoadAttempt] = useState(0)
   const [serviceInstances, setServiceInstances] = useState<ServiceInstance[]>([])
   const [serviceInstancesLoading, setServiceInstancesLoading] = useState(false)
+  const serviceRequestId = useRef(0)
+  const [availability, setAvailability] = useState<AvailabilityResult | null>(null)
+  const [availabilityAttempt, setAvailabilityAttempt] = useState(0)
   const [form, setForm] = useState<AppointmentForm>({
     customerId: null,
     serviceId: null,
     serviceInstanceId: null,
     date: getAppointmentDateFromState(location.state) ?? new Date(),
-    appointmentTime: '09:00',
+    appointmentTime: '',
   })
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
+  const dateKey = getDateKey(form.date)
+  const availabilityKey =
+    form.serviceId !== null && form.serviceInstanceId !== null && dateKey
+      ? JSON.stringify([
+          form.serviceId,
+          form.serviceInstanceId,
+          dateKey,
+          availabilityAttempt,
+        ])
+      : null
+  const currentAvailability =
+    availabilityKey && availability?.key === availabilityKey
+      ? availability
+      : null
+  const availabilityLoading = Boolean(availabilityKey && !currentAvailability)
 
   useEffect(() => {
     let cancelled = false
@@ -102,12 +136,56 @@ export function AppointmentFormPage() {
     }
   }, [serviceLoadAttempt])
 
-  async function handleServiceChange(serviceId: number | null) {
-    setForm((current) => ({
-      ...current,
+  useEffect(() => {
+    return () => {
+      serviceRequestId.current += 1
+    }
+  }, [])
+
+  useEffect(() => {
+    const serviceId = form.serviceId
+    const instanceId = form.serviceInstanceId
+    const date = dateKey ? parseAppointmentDate(dateKey) : null
+    if (!availabilityKey || serviceId === null || instanceId === null || !date) {
+      return
+    }
+
+    const controller = new AbortController()
+    let cancelled = false
+
+    void listAvailableAppointmentTimes(
+      date,
       serviceId,
-      serviceInstanceId: null,
-    }))
+      instanceId,
+      controller.signal,
+    )
+      .then((times) => {
+        if (!cancelled) {
+          setAvailability({ key: availabilityKey, times, error: '' })
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAvailability({
+            key: availabilityKey,
+            times: [],
+            error: 'No se pudieron cargar los horarios. Intenta nuevamente.',
+          })
+        }
+      })
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [availabilityKey, dateKey, form.serviceId, form.serviceInstanceId])
+
+  async function handleServiceChange(serviceId: number | null) {
+    if (serviceId === form.serviceId) {
+      return
+    }
+
+    const requestId = ++serviceRequestId.current
     setServiceInstances([])
     setFormError('')
 
@@ -119,16 +197,43 @@ export function AppointmentFormPage() {
     setServiceInstancesLoading(true)
     try {
       const nextInstances = await listServiceInstances(serviceId)
-      setServiceInstances(nextInstances.filter((instance) => instance.status))
+      if (requestId === serviceRequestId.current) {
+        setServiceInstances(nextInstances.filter((instance) => instance.status))
+      }
     } catch (error) {
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : 'No se pudieron cargar las instancias del servicio.',
-      )
+      if (requestId === serviceRequestId.current) {
+        setFormError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudieron cargar las instancias del servicio.',
+        )
+      }
     } finally {
-      setServiceInstancesLoading(false)
+      if (requestId === serviceRequestId.current) {
+        setServiceInstancesLoading(false)
+      }
     }
+  }
+
+  function handleFormChange(value: AppointmentForm) {
+    const availabilityChanged =
+      value.serviceId !== form.serviceId ||
+      value.serviceInstanceId !== form.serviceInstanceId ||
+      getDateKey(value.date) !== dateKey
+
+    if (availabilityChanged) {
+      setAvailabilityAttempt((attempt) => attempt + 1)
+    }
+
+    setForm((current) => {
+      const serviceChanged = value.serviceId !== current.serviceId
+
+      return {
+        ...value,
+        serviceInstanceId: serviceChanged ? null : value.serviceInstanceId,
+        appointmentTime: availabilityChanged ? '' : value.appointmentTime,
+      }
+    })
   }
 
   function returnToAgenda(date = form.date) {
@@ -148,6 +253,14 @@ export function AppointmentFormPage() {
     }
     if (!form.date || Number.isNaN(form.date.getTime())) {
       setFormError('Selecciona una fecha válida.')
+      return
+    }
+    if (
+      !currentAvailability ||
+      currentAvailability.error ||
+      !currentAvailability.times.includes(form.appointmentTime)
+    ) {
+      setFormError('Selecciona una hora disponible.')
       return
     }
 
@@ -194,7 +307,7 @@ export function AppointmentFormPage() {
         <Form
           className="appointment-form"
           formValue={form}
-          onChange={(value) => setForm(value as AppointmentForm)}
+          onChange={(value) => handleFormChange(value as AppointmentForm)}
           onSubmit={() => void handleSubmit()}
         >
           <Form.Group controlId="appointment-customer" className="appointment-field">
@@ -319,11 +432,53 @@ export function AppointmentFormPage() {
               <Form.Label>Hora</Form.Label>
               <Form.Control
                 name="appointmentTime"
-                type="time"
-                required
+                accepter={SelectPicker}
+                block
+                cleanable={false}
+                searchable
+                loading={availabilityLoading}
+                disabled={
+                  !currentAvailability ||
+                  Boolean(currentAvailability.error) ||
+                  currentAvailability.times.length === 0
+                }
+                placeholder={
+                  !availabilityKey
+                    ? 'Selecciona servicio, instancia y fecha'
+                    : availabilityLoading
+                      ? 'Cargando horarios...'
+                      : currentAvailability?.error
+                        ? 'No se pudieron cargar los horarios'
+                        : currentAvailability?.times.length === 0
+                          ? 'No hay horarios disponibles'
+                          : 'Selecciona una hora'
+                }
+                data={(currentAvailability?.times ?? []).map((time) => ({
+                  label: time,
+                  value: time,
+                }))}
               />
             </Form.Group>
           </div>
+
+          {currentAvailability &&
+            (currentAvailability.error || currentAvailability.times.length === 0) && (
+              <div className="services-error form-error" role="alert">
+                {currentAvailability.error ||
+                  'No hay horarios disponibles para esta instancia y fecha.'}{' '}
+                <Button
+                  appearance="link"
+                  size="sm"
+                  type="button"
+                  onClick={() => {
+                    setForm((current) => ({ ...current, appointmentTime: '' }))
+                    setAvailabilityAttempt((attempt) => attempt + 1)
+                  }}
+                >
+                  Reintentar
+                </Button>
+              </div>
+            )}
 
           {formError && (
             <div className="services-error form-error" role="alert">
@@ -348,7 +503,10 @@ export function AppointmentFormPage() {
                 customersLoading ||
                 Boolean(customersError) ||
                 servicesLoading ||
-                Boolean(servicesError)
+                Boolean(servicesError) ||
+                !currentAvailability ||
+                Boolean(currentAvailability.error) ||
+                !currentAvailability.times.includes(form.appointmentTime)
               }
             >
               Guardar cita
