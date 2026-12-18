@@ -370,6 +370,191 @@
   color: #3157d5;
 }
 
+.services-page {
+  min-width: 0;
+}
+
+.services-page .page-heading {
+  margin-bottom: 22px;
+}
+
+.services-description {
+  margin: 8px 0 0;
+  color: #667085;
+  font-size: 14px;
+}
+
+.services-table-panel {
+  overflow: hidden;
+  border: 1px solid #edf0f4;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(16, 24, 40, 0.025);
+}
+
+.services-table-scroll {
+  overflow-x: auto;
+}
+
+.services-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.services-table th {
+  padding: 14px 18px;
+  border-bottom: 1px solid #edf0f4;
+  background: #fafbfc;
+  color: #667085;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.services-table td {
+  padding: 16px 18px;
+  border-bottom: 1px solid #f0f2f5;
+  color: #475467;
+  font-size: 13px;
+}
+
+.services-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.services-table .service-code {
+  color: #667085;
+  font-variant-numeric: tabular-nums;
+}
+
+.services-table .service-name {
+  min-width: 200px;
+  color: #344054;
+  font-weight: 600;
+}
+
+.service-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.service-state.is-active {
+  background: #eaf8f1;
+  color: #169b62;
+}
+
+.service-state.is-inactive {
+  background: #f2f4f7;
+  color: #667085;
+}
+
+.services-table .service-action {
+  text-align: right;
+}
+
+.services-message {
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #667085;
+  font-size: 13px;
+}
+
+.services-message strong {
+  color: #344054;
+  font-size: 15px;
+}
+
+.services-error {
+  margin-bottom: 16px;
+  padding: 11px 14px;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  background: #fff6f5;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.service-modal .rs-modal-content {
+  border-radius: 12px;
+}
+
+.service-modal .rs-modal-header {
+  padding-bottom: 12px;
+}
+
+.service-modal .rs-modal-title {
+  color: #344054;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.service-modal .rs-modal-body {
+  padding-top: 12px;
+}
+
+.service-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 18px;
+  color: #475467;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.service-field .rs-input-number {
+  width: 100%;
+}
+
+.service-readonly {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  padding: 11px 12px;
+  border-radius: 7px;
+  background: #f8f9fb;
+  color: #667085;
+  font-size: 13px;
+}
+
+.service-readonly strong {
+  color: #344054;
+}
+
+.service-toggle-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.service-toggle-field div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #344054;
+  font-size: 13px;
+}
+
+.service-toggle-field span {
+  color: #98a2b3;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.form-error {
+  margin: 4px 0 0;
+}
+
 @media (max-width: 1100px) {
   .workspace-grid {
     grid-template-columns: 1fr;

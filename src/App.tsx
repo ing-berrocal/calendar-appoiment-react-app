@@ -26,6 +26,7 @@ import {
 } from '@rsuite/icons'
 import 'rsuite/dist/rsuite.min.css'
 import './App.css'
+import ServiceManagement from './ServiceManagement'
 
 const appointments = [
   {
@@ -90,6 +91,9 @@ function App() {
               <Nav.Item eventKey="staff" icon={<UserInfo />}>
                 Profesionales
               </Nav.Item>
+              <Nav.Item eventKey="services" icon={<Gear />}>
+                Servicios
+              </Nav.Item>
               <Nav.Item eventKey="settings" icon={<Setting />}>
                 Configuración
               </Nav.Item>
@@ -112,8 +116,12 @@ function App() {
       <Container className="main-container">
         <Header className="topbar">
           <div className="topbar-title">
-            <span>Agenda</span>
-            <small>17 de diciembre, 2026</small>
+            <span>{activeKey === 'services' ? 'Servicios' : 'Agenda'}</span>
+            <small>
+              {activeKey === 'services'
+                ? 'Administración de servicios'
+                : '17 de diciembre, 2026'}
+            </small>
           </div>
 
           <div className="topbar-actions">
@@ -135,6 +143,10 @@ function App() {
         </Header>
 
         <Content className="page-content">
+          {activeKey === 'services' ? (
+            <ServiceManagement />
+          ) : (
+            <div className="agenda-page">
           <div className="page-heading">
             <div>
               <p className="eyebrow">Hoy</p>
@@ -215,6 +227,8 @@ function App() {
               </Button>
             </Panel>
           </div>
+            </div>
+          )}
         </Content>
       </Container>
     </Container>
