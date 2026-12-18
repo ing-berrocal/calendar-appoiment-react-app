@@ -6,7 +6,7 @@ import {
   listServices,
   updateService,
   type Service,
-} from './services/serviceApi'
+} from './serviceApi'
 
 interface ServiceForm {
   title: string
@@ -22,7 +22,7 @@ const emptyForm: ServiceForm = {
   state: true,
 }
 
-function ServiceManagement() {
+function ServicesPage() {
   const [services, setServices] = useState<Service[]>([])
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState('')
@@ -330,4 +330,4 @@ function ServiceManagement() {
   )
 }
 
-export default ServiceManagement
+export default ServicesPage
