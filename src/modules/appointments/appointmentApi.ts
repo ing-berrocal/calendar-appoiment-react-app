@@ -13,6 +13,13 @@ export interface AppointmentView {
   timeFormatted: string
 }
 
+export interface CreateAppointmentInput {
+  customerId: number
+  serviceInstanceId: number
+  date: string
+  appointmentTime: string
+}
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 ).replace(/\/+$/, '')
@@ -41,8 +48,8 @@ function isAppointmentView(value: unknown): value is AppointmentView {
   )
 }
 
-async function request(path: string): Promise<Response> {
-  const response = await fetch(`${API_BASE_URL}${path}`)
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init)
   if (!response.ok) {
     const detail = (await response.text()).trim()
     throw new Error(
@@ -70,4 +77,38 @@ export async function listAppointments(date: Date): Promise<AppointmentView[]> {
   }
 
   return appointments
+}
+
+export async function createAppointment(
+  input: CreateAppointmentInput,
+): Promise<AppointmentView[]> {
+  if (!Number.isInteger(input.customerId) || input.customerId < 1) {
+    throw new Error('Selecciona un cliente.')
+  }
+  if (
+    !Number.isInteger(input.serviceInstanceId) ||
+    input.serviceInstanceId < 1
+  ) {
+    throw new Error('Selecciona un servicio.')
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    throw new Error('Selecciona una fecha válida.')
+  }
+  if (!/^\d{2}:\d{2}$/.test(input.appointmentTime)) {
+    throw new Error('Selecciona una hora válida.')
+  }
+
+  await request('/api/appointment/add', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      customerId: input.customerId,
+      serviceInstanceId: input.serviceInstanceId,
+      requestDate: input.date,
+      requestTime: input.appointmentTime,
+    }),
+  })
+
+  const [year, month, day] = input.date.split('-').map(Number)
+  return listAppointments(new Date(year, month - 1, day))
 }
