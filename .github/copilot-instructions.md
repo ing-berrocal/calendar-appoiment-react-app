@@ -34,6 +34,7 @@ There is currently no test runner or test script, and no existing `*.test.*` or 
 
 ## Conventions
 
+- Every name in English
 - Keep React state local unless work introducing a larger feature warrants extracting state or adding a store.
 - Static domain records live alongside `App` for the prototype. Avoid changing the shape without updating every place that renders it.
 - Use React Suite components and `@rsuite/icons` for UI primitives and icons. React Suite base styles are imported in `App.tsx`.
