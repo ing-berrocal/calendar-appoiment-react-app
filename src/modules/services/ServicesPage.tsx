@@ -15,6 +15,12 @@ interface ServiceForm {
   state: boolean
 }
 
+function parseNumber(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
 const emptyForm: ServiceForm = {
   title: '',
   durationInMinute: 1,
@@ -195,6 +201,7 @@ function ServicesPage() {
                       <Button
                         appearance="subtle"
                         size="sm"
+                        disabled
                         onClick={() => openEditDialog(service)}
                       >
                         Editar
@@ -250,10 +257,7 @@ function ServicesPage() {
                 onChange={(durationInMinute) =>
                   setForm((current) => ({
                     ...current,
-                    durationInMinute:
-                      typeof durationInMinute === 'number'
-                        ? durationInMinute
-                        : null,
+                    durationInMinute: parseNumber(durationInMinute),
                   }))
                 }
               />
@@ -274,10 +278,7 @@ function ServicesPage() {
                   onChange={(serviceConcurrency) =>
                     setForm((current) => ({
                       ...current,
-                      serviceConcurrency:
-                        typeof serviceConcurrency === 'number'
-                          ? serviceConcurrency
-                          : null,
+                      serviceConcurrency: parseNumber(serviceConcurrency),
                     }))
                   }
                 />
