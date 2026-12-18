@@ -28,7 +28,7 @@ import {
 } from './modules/appointments'
 import { CustomersPage } from './modules/customers'
 import { EmployeesPage } from './modules/employees'
-import { ServicesPage } from './modules/services'
+import { ServiceDetailPage, ServicesPage } from './modules/services'
 
 function App() {
   const { pathname } = useLocation()
@@ -162,6 +162,10 @@ function App() {
             />
             <Route path="/customers" element={<CustomersPage />} />
             <Route path="/employees" element={<EmployeesPage />} />
+            <Route
+              path="/services/:serviceId"
+              element={<ServiceDetailPage />}
+            />
             <Route path="/services" element={<ServicesPage />} />
             <Route path="*" element={<AppointmentsPage />} />
           </Routes>
