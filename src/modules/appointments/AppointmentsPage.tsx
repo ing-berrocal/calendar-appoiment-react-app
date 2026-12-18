@@ -152,7 +152,7 @@ export function AppointmentsPage() {
             <div className="services-message" role="status">
               Cargando citas...
             </div>
-          ) : appointments.length === 0 ? (
+          ) : appointmentsError ? null : appointments.length === 0 ? (
             <div className="services-message">
               <strong>No hay citas para este día</strong>
               <span>Selecciona otra fecha en el calendario.</span>

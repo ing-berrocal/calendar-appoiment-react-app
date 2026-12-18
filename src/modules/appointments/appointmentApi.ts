@@ -1,9 +1,11 @@
+import { isPastAppointmentDate, parseAppointmentDate } from './appointmentDate'
+
 export interface AppointmentView {
   id: number
   date: string
   appointmentTime: string
   serviceInstanceId: number
-  customerId: number
+  customerId: number | null
   fullName: string
   email: string
   telephoneNumber: string
@@ -48,7 +50,8 @@ function isAppointmentView(value: unknown): value is AppointmentView {
     typeof appointment.date === 'string' &&
     typeof appointment.appointmentTime === 'string' &&
     typeof appointment.serviceInstanceId === 'number' &&
-    typeof appointment.customerId === 'number' &&
+    (appointment.customerId === null ||
+      typeof appointment.customerId === 'number') &&
     typeof appointment.fullName === 'string' &&
     typeof appointment.email === 'string' &&
     typeof appointment.telephoneNumber === 'string' &&
@@ -110,15 +113,17 @@ function formatQueryDate(date: Date): string {
 }
 
 export async function listAppointments(date: Date): Promise<AppointmentView[]> {
-  const queryDate = encodeURIComponent(formatQueryDate(date))
-  const response = await request(`/api/appointment/schedule?queryDate=${queryDate}`)
+  const queryDate = formatQueryDate(date)
+  const response = await request(
+    `/api/appointment/schedule?queryDate=${encodeURIComponent(queryDate)}`,
+  )
   const appointments: unknown = await response.json()
 
   if (!Array.isArray(appointments) || !appointments.every(isAppointmentView)) {
     throw new Error('El servidor devolvió una lista de citas no válida.')
   }
 
-  return appointments
+  return appointments.filter((appointment) => appointment.date === queryDate)
 }
 
 export async function listAvailableAppointmentTimes(
@@ -166,8 +171,12 @@ export async function createAppointment(
   ) {
     throw new Error('Selecciona un servicio.')
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+  const date = parseAppointmentDate(input.date)
+  if (!date) {
     throw new Error('Selecciona una fecha válida.')
+  }
+  if (isPastAppointmentDate(date)) {
+    throw new Error('No se pueden agendar citas en fechas anteriores a hoy.')
   }
   if (!/^\d{2}:\d{2}$/.test(input.appointmentTime)) {
     throw new Error('Selecciona una hora válida.')
@@ -184,6 +193,5 @@ export async function createAppointment(
     }),
   })
 
-  const [year, month, day] = input.date.split('-').map(Number)
-  return listAppointments(new Date(year, month - 1, day))
+  return listAppointments(date)
 }

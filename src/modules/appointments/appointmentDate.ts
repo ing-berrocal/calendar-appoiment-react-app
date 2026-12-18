@@ -5,6 +5,12 @@ export function formatAppointmentDate(date: Date): string {
   return `${year}-${month}-${day}`
 }
 
+export function isPastAppointmentDate(date: Date): boolean {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return date.getTime() < today.getTime()
+}
+
 export function parseAppointmentDate(value: unknown): Date | null {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return null

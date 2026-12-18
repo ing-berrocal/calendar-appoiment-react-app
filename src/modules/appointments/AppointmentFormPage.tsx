@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Button, DatePicker, Form, Panel, SelectPicker } from 'rsuite'
+import { AutoComplete, Button, DatePicker, Form, Panel, SelectPicker } from 'rsuite'
 import esES from 'rsuite/esm/locales/es_ES'
 import { createAppointment, listAvailableAppointmentTimes } from './appointmentApi'
 import {
   getAppointmentDateFromState,
   formatAppointmentDate,
+  isPastAppointmentDate,
   parseAppointmentDate,
 } from './appointmentDate'
 import { listCustomers, type Customer } from '../customers/customerApi'
@@ -19,6 +20,7 @@ import './appointments.css'
 
 interface AppointmentForm {
   customerId: number | null
+  customerSearch: string
   serviceId: number | null
   serviceInstanceId: number | null
   date: Date | null
@@ -52,18 +54,26 @@ export function AppointmentFormPage() {
   const serviceRequestId = useRef(0)
   const [availability, setAvailability] = useState<AvailabilityResult | null>(null)
   const [availabilityAttempt, setAvailabilityAttempt] = useState(0)
-  const [form, setForm] = useState<AppointmentForm>({
-    customerId: null,
-    serviceId: null,
-    serviceInstanceId: null,
-    date: getAppointmentDateFromState(location.state) ?? new Date(),
-    appointmentTime: '',
+  const [form, setForm] = useState<AppointmentForm>(() => {
+    const initialDate = getAppointmentDateFromState(location.state) ?? new Date()
+    return {
+      customerId: null,
+      customerSearch: '',
+      serviceId: null,
+      serviceInstanceId: null,
+      date: isPastAppointmentDate(initialDate) ? new Date() : initialDate,
+      appointmentTime: '',
+    }
   })
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const dateKey = getDateKey(form.date)
   const availabilityKey =
-    form.serviceId !== null && form.serviceInstanceId !== null && dateKey
+    form.serviceId !== null &&
+    form.serviceInstanceId !== null &&
+    dateKey &&
+    form.date &&
+    !isPastAppointmentDate(form.date)
       ? JSON.stringify([
           form.serviceId,
           form.serviceInstanceId,
@@ -76,6 +86,11 @@ export function AppointmentFormPage() {
       ? availability
       : null
   const availabilityLoading = Boolean(availabilityKey && !currentAvailability)
+  const customerOptions = customers.map((customer) => ({
+    label: `${customer.fullname} · ${customer.documentNumber || customer.email} (#${customer.id})`,
+    value: `${customer.fullname} · ${customer.documentNumber || customer.email} (#${customer.id})`,
+    customerId: customer.id,
+  }))
 
   useEffect(() => {
     let cancelled = false
@@ -230,6 +245,9 @@ export function AppointmentFormPage() {
 
       return {
         ...value,
+        customerId:
+          customerOptions.find((option) => option.value === value.customerSearch)
+            ?.customerId ?? null,
         serviceInstanceId: serviceChanged ? null : value.serviceInstanceId,
         appointmentTime: availabilityChanged ? '' : value.appointmentTime,
       }
@@ -253,6 +271,10 @@ export function AppointmentFormPage() {
     }
     if (!form.date || Number.isNaN(form.date.getTime())) {
       setFormError('Selecciona una fecha válida.')
+      return
+    }
+    if (isPastAppointmentDate(form.date)) {
+      setFormError('No se pueden agendar citas en fechas anteriores a hoy.')
       return
     }
     if (
@@ -313,25 +335,20 @@ export function AppointmentFormPage() {
           <Form.Group controlId="appointment-customer" className="appointment-field">
             <Form.Label>Cliente</Form.Label>
             <Form.Control
-              name="customerId"
-              accepter={SelectPicker}
-              block
-              cleanable={false}
-              searchable
-              loading={customersLoading}
+              name="customerSearch"
+              accepter={AutoComplete}
+              autoComplete="off"
               disabled={customersLoading || Boolean(customersError)}
               placeholder={
                 customersLoading
                   ? 'Cargando clientes...'
                   : customers.length === 0
                     ? 'No hay clientes disponibles'
-                    : 'Selecciona un cliente'
+                    : 'Escribe para buscar un cliente'
               }
-              data={customers.map((customer) => ({
-                label: customer.fullname,
-                value: customer.id,
-              }))}
+              data={customerOptions}
             />
+            <Form.Text>Selecciona un cliente de las sugerencias.</Form.Text>
           </Form.Group>
 
           <Form.Group controlId="appointment-service" className="appointment-field">
@@ -425,6 +442,7 @@ export function AppointmentFormPage() {
                 isoWeek
                 locale={esES.DatePicker}
                 oneTap
+                shouldDisableDate={isPastAppointmentDate}
               />
             </Form.Group>
 
