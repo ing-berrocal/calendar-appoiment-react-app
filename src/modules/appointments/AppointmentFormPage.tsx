@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Button, Input, Panel, SelectPicker } from 'rsuite'
+import { Button, DatePicker, Form, Panel, SelectPicker } from 'rsuite'
+import esES from 'rsuite/esm/locales/es_ES'
 import { createAppointment } from './appointmentApi'
 import { getAppointmentDateFromState, formatAppointmentDate } from './appointmentDate'
 import { listCustomers, type Customer } from '../customers/customerApi'
@@ -16,13 +17,8 @@ interface AppointmentForm {
   customerId: number | null
   serviceId: number | null
   serviceInstanceId: number | null
-  date: string
+  date: Date | null
   appointmentTime: string
-}
-
-function getInitialFormDate(state: unknown): string {
-  const date = getAppointmentDateFromState(state)
-  return formatAppointmentDate(date ?? new Date())
 }
 
 export function AppointmentFormPage() {
@@ -41,7 +37,7 @@ export function AppointmentFormPage() {
     customerId: null,
     serviceId: null,
     serviceInstanceId: null,
-    date: getInitialFormDate(location.state),
+    date: getAppointmentDateFromState(location.state) ?? new Date(),
     appointmentTime: '09:00',
   })
   const [formError, setFormError] = useState('')
@@ -136,18 +132,22 @@ export function AppointmentFormPage() {
   }
 
   function returnToAgenda(date = form.date) {
-    void navigate('/', { state: { date } })
+    void navigate('/', {
+      state: date ? { date: formatAppointmentDate(date) } : null,
+    })
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-
+  async function handleSubmit() {
     if (form.customerId === null) {
       setFormError('Selecciona un cliente.')
       return
     }
     if (form.serviceInstanceId === null) {
       setFormError('Selecciona una instancia del servicio.')
+      return
+    }
+    if (!form.date || Number.isNaN(form.date.getTime())) {
+      setFormError('Selecciona una fecha válida.')
       return
     }
 
@@ -157,7 +157,7 @@ export function AppointmentFormPage() {
       await createAppointment({
         customerId: form.customerId,
         serviceInstanceId: form.serviceInstanceId,
-        date: form.date,
+        date: formatAppointmentDate(form.date),
         appointmentTime: form.appointmentTime,
       })
       returnToAgenda(form.date)
@@ -191,13 +191,17 @@ export function AppointmentFormPage() {
       )}
 
       <Panel bordered className="appointment-form-panel">
-        <form
+        <Form
           className="appointment-form"
-          onSubmit={(event) => void handleSubmit(event)}
+          formValue={form}
+          onChange={(value) => setForm(value as AppointmentForm)}
+          onSubmit={() => void handleSubmit()}
         >
-          <label className="appointment-field">
-            <span>Cliente</span>
-            <SelectPicker
+          <Form.Group controlId="appointment-customer" className="appointment-field">
+            <Form.Label>Cliente</Form.Label>
+            <Form.Control
+              name="customerId"
+              accepter={SelectPicker}
               block
               cleanable={false}
               searchable
@@ -214,20 +218,14 @@ export function AppointmentFormPage() {
                 label: customer.fullname,
                 value: customer.id,
               }))}
-              value={form.customerId}
-              onChange={(customerId) =>
-                setForm((current) => ({
-                  ...current,
-                  customerId:
-                    typeof customerId === 'number' ? customerId : null,
-                }))
-              }
             />
-          </label>
+          </Form.Group>
 
-          <label className="appointment-field">
-            <span>Servicio</span>
-            <SelectPicker
+          <Form.Group controlId="appointment-service" className="appointment-field">
+            <Form.Label>Servicio</Form.Label>
+            <Form.Control
+              name="serviceId"
+              accepter={SelectPicker}
               block
               cleanable={false}
               searchable
@@ -244,7 +242,6 @@ export function AppointmentFormPage() {
                 label: service.title,
                 value: service.serviceId,
               }))}
-              value={form.serviceId}
               onChange={(serviceId) =>
                 void handleServiceChange(
                   typeof serviceId === 'number' ? serviceId : null,
@@ -268,11 +265,13 @@ export function AppointmentFormPage() {
                 </Button>
               </div>
             )}
-          </label>
+          </Form.Group>
 
-          <label className="appointment-field">
-            <span>Profesional / instancia</span>
-            <SelectPicker
+          <Form.Group controlId="appointment-instance" className="appointment-field">
+            <Form.Label>Profesional / instancia</Form.Label>
+            <Form.Control
+              name="serviceInstanceId"
+              accepter={SelectPicker}
               block
               cleanable={false}
               searchable
@@ -297,43 +296,33 @@ export function AppointmentFormPage() {
                   `Instancia ${instance.serviceInstanceId}`,
                 value: instance.serviceInstanceId,
               }))}
-              value={form.serviceInstanceId}
-              onChange={(serviceInstanceId) =>
-                setForm((current) => ({
-                  ...current,
-                  serviceInstanceId:
-                    typeof serviceInstanceId === 'number'
-                      ? serviceInstanceId
-                      : null,
-                }))
-              }
             />
-          </label>
+          </Form.Group>
 
           <div className="appointment-field-row">
-            <label className="appointment-field">
-              <span>Fecha</span>
-              <Input
-                type="date"
-                required
-                value={form.date}
-                onChange={(date) =>
-                  setForm((current) => ({ ...current, date }))
-                }
+            <Form.Group controlId="appointment-date" className="appointment-field">
+              <Form.Label>Fecha</Form.Label>
+              <Form.Control
+                name="date"
+                accepter={DatePicker}
+                block
+                cleanable={false}
+                editable={false}
+                format="dd/MM/yyyy"
+                isoWeek
+                locale={esES.DatePicker}
+                oneTap
               />
-            </label>
+            </Form.Group>
 
-            <label className="appointment-field">
-              <span>Hora</span>
-              <Input
+            <Form.Group controlId="appointment-time" className="appointment-field">
+              <Form.Label>Hora</Form.Label>
+              <Form.Control
+                name="appointmentTime"
                 type="time"
                 required
-                value={form.appointmentTime}
-                onChange={(appointmentTime) =>
-                  setForm((current) => ({ ...current, appointmentTime }))
-                }
               />
-            </label>
+            </Form.Group>
           </div>
 
           {formError && (
@@ -365,7 +354,7 @@ export function AppointmentFormPage() {
               Guardar cita
             </Button>
           </div>
-        </form>
+        </Form>
       </Panel>
     </section>
   )
