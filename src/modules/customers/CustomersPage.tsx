@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Input, Modal, Toggle } from 'rsuite'
+import { Button, Input, Modal } from 'rsuite'
 import { Plus } from '@rsuite/icons'
 import {
   createCustomer,
@@ -13,7 +13,7 @@ interface CustomerForm {
   telephone: string
   email: string
   fullname: string
-  state: boolean
+  address: string
 }
 
 const emptyForm: CustomerForm = {
@@ -21,7 +21,7 @@ const emptyForm: CustomerForm = {
   telephone: '',
   email: '',
   fullname: '',
-  state: true,
+  address: 'n/a',
 }
 
 function CustomersPage() {
@@ -57,7 +57,7 @@ function CustomersPage() {
       telephone: customer.telephone,
       email: customer.email,
       fullname: customer.fullname,
-      state: customer.state,
+      address: customer.address,
     })
     setFormError('')
     setDialogOpen(true)
@@ -233,23 +233,6 @@ function CustomersPage() {
                 }
               />
             </label>
-
-            {editingCustomer && (
-              <div className="service-toggle-field">
-                <div>
-                  <strong>Estado</strong>
-                  <span>Disponible para agendar</span>
-                </div>
-                <Toggle
-                  checked={form.state}
-                  checkedChildren="Activo"
-                  unCheckedChildren="Inactivo"
-                  onChange={(state) =>
-                    setForm((current) => ({ ...current, state }))
-                  }
-                />
-              </div>
-            )}
           </form>
 
           {formError && (
