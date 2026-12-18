@@ -195,3 +195,15 @@ export async function createAppointment(
 
   return listAppointments(date)
 }
+
+export async function inactivateAppointment(appointmentId: number): Promise<void> {
+  if (!Number.isInteger(appointmentId) || appointmentId < 1) {
+    throw new Error('Selecciona una cita válida.')
+  }
+
+  await request('/api/appointment/edit-status', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ appointmentId }),
+  })
+}

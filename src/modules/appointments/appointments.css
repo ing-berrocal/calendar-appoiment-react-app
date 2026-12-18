@@ -94,10 +94,14 @@
 .appointment {
   min-height: 78px;
   display: grid;
-  grid-template-columns: 48px 3px minmax(0, 1fr) auto;
+  grid-template-columns: 48px 3px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   border-bottom: 1px solid #f0f2f5;
+}
+
+.appointment .deactivate-button {
+  white-space: nowrap;
 }
 
 .appointment time {
@@ -222,7 +226,7 @@
   }
 
   .appointment {
-    grid-template-columns: 44px 3px minmax(0, 1fr);
+    grid-template-columns: 44px 3px minmax(0, 1fr) auto;
   }
 
   .appointment .status {

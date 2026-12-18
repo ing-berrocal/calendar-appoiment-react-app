@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Badge, Button, Calendar, Panel, Stack } from 'rsuite'
 import { Plus } from '@rsuite/icons'
-import { listAppointments, type AppointmentView } from './appointmentApi'
+import {
+  inactivateAppointment,
+  listAppointments,
+  type AppointmentView,
+} from './appointmentApi'
 import {
   formatAppointmentDate,
   getAppointmentDateFromState,
@@ -19,6 +23,11 @@ export function AppointmentsPage() {
   const [appointments, setAppointments] = useState<AppointmentView[]>([])
   const [appointmentsLoading, setAppointmentsLoading] = useState(false)
   const [appointmentsError, setAppointmentsError] = useState('')
+  const [appointmentActionError, setAppointmentActionError] = useState('')
+  const [inactivatingAppointmentIds, setInactivatingAppointmentIds] = useState(
+    () => new Set<number>(),
+  )
+  const [appointmentsRefresh, setAppointmentsRefresh] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -55,7 +64,29 @@ export function AppointmentsPage() {
     return () => {
       cancelled = true
     }
-  }, [selectedDate])
+  }, [appointmentsRefresh, selectedDate])
+
+  async function handleInactivateAppointment(appointmentId: number) {
+    setAppointmentActionError('')
+    setInactivatingAppointmentIds((current) => new Set(current).add(appointmentId))
+
+    try {
+      await inactivateAppointment(appointmentId)
+      setAppointmentsRefresh((current) => current + 1)
+    } catch (error) {
+      setAppointmentActionError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo inactivar la cita. Intenta nuevamente.',
+      )
+    } finally {
+      setInactivatingAppointmentIds((current) => {
+        const next = new Set(current)
+        next.delete(appointmentId)
+        return next
+      })
+    }
+  }
 
   const selectedDateLabel = selectedDate.toLocaleDateString('es-ES', {
     day: 'numeric',
@@ -147,6 +178,11 @@ export function AppointmentsPage() {
               {appointmentsError}
             </div>
           )}
+          {appointmentActionError && (
+            <div className="services-error agenda-error" role="alert">
+              {appointmentActionError}
+            </div>
+          )}
 
           {appointmentsLoading ? (
             <div className="services-message" role="status">
@@ -180,6 +216,19 @@ export function AppointmentsPage() {
                   >
                     {appointment.confirmed ? 'Confirmada' : 'En espera'}
                   </span>
+                  <Button
+                    appearance="subtle"
+                    color="red"
+                    size="sm"
+                    className="deactivate-button"
+                    loading={inactivatingAppointmentIds.has(appointment.id)}
+                    disabled={inactivatingAppointmentIds.has(appointment.id)}
+                    onClick={() =>
+                      void handleInactivateAppointment(appointment.id)
+                    }
+                  >
+                    Inactivar
+                  </Button>
                 </article>
               ))}
             </div>
