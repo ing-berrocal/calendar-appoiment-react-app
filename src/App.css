@@ -555,6 +555,102 @@
   margin: 4px 0 0;
 }
 
+.customers-page {
+  min-width: 0;
+}
+
+.customers-page .page-heading {
+  margin-bottom: 22px;
+}
+
+.customers-description {
+  margin: 8px 0 0;
+  color: #667085;
+  font-size: 14px;
+}
+
+.customers-table-panel {
+  overflow: hidden;
+  border: 1px solid #edf0f4;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(16, 24, 40, 0.025);
+}
+
+.customers-table-scroll {
+  overflow-x: auto;
+}
+
+.customers-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.customers-table th {
+  padding: 14px 18px;
+  border-bottom: 1px solid #edf0f4;
+  background: #fafbfc;
+  color: #667085;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.customers-table td {
+  padding: 16px 18px;
+  border-bottom: 1px solid #f0f2f5;
+  color: #475467;
+  font-size: 13px;
+}
+
+.customers-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.customers-table .customer-document {
+  color: #667085;
+  font-variant-numeric: tabular-nums;
+}
+
+.customers-table .customer-name {
+  min-width: 180px;
+  color: #344054;
+  font-weight: 600;
+}
+
+.customers-table .customers-action {
+  text-align: right;
+}
+
+.customer-modal .rs-modal-content {
+  border-radius: 12px;
+}
+
+.customer-modal .rs-modal-header {
+  padding-bottom: 12px;
+}
+
+.customer-modal .rs-modal-title {
+  color: #344054;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.customer-modal .rs-modal-body {
+  padding-top: 12px;
+}
+
+.customer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 18px;
+  color: #475467;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 @media (max-width: 1100px) {
   .workspace-grid {
     grid-template-columns: 1fr;
