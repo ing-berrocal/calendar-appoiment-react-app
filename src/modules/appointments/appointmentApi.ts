@@ -1,0 +1,197 @@
+import { isPastAppointmentDate, parseAppointmentDate } from './appointmentDate'
+
+export interface AppointmentView {
+  id: number
+  date: string
+  appointmentTime: string
+  serviceInstanceId: number
+  customerId: number | null
+  fullName: string
+  email: string
+  telephoneNumber: string
+  serviceName: string
+  confirmed: boolean
+  time: number
+  timeFormatted: string
+}
+
+export interface CreateAppointmentInput {
+  customerId: number
+  serviceInstanceId: number
+  date: string
+  appointmentTime: string
+}
+
+interface AvailableTime {
+  timeFormatted: string
+  valid: boolean
+  count: number
+}
+
+interface InstanceAvailability {
+  serviceInstanceId: number
+  availableTimes: AvailableTime[]
+}
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+).replace(/\/+$/, '')
+
+function isAppointmentView(value: unknown): value is AppointmentView {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const appointment = value as Record<string, unknown>
+
+  return (
+    typeof appointment.id === 'number' &&
+    Number.isInteger(appointment.id) &&
+    typeof appointment.date === 'string' &&
+    typeof appointment.appointmentTime === 'string' &&
+    typeof appointment.serviceInstanceId === 'number' &&
+    (appointment.customerId === null ||
+      typeof appointment.customerId === 'number') &&
+    typeof appointment.fullName === 'string' &&
+    typeof appointment.email === 'string' &&
+    typeof appointment.telephoneNumber === 'string' &&
+    typeof appointment.serviceName === 'string' &&
+    typeof appointment.confirmed === 'boolean' &&
+    typeof appointment.time === 'number' &&
+    typeof appointment.timeFormatted === 'string'
+  )
+}
+
+function isAvailableTime(value: unknown): value is AvailableTime {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const time = value as Record<string, unknown>
+  return (
+    typeof time.timeFormatted === 'string' &&
+    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time.timeFormatted) &&
+    typeof time.valid === 'boolean' &&
+    typeof time.count === 'number' &&
+    Number.isInteger(time.count) &&
+    time.count >= 0
+  )
+}
+
+function isInstanceAvailability(value: unknown): value is InstanceAvailability {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const instance = value as Record<string, unknown>
+  return (
+    typeof instance.serviceInstanceId === 'number' &&
+    Number.isInteger(instance.serviceInstanceId) &&
+    instance.serviceInstanceId > 0 &&
+    Array.isArray(instance.availableTimes) &&
+    instance.availableTimes.every(isAvailableTime)
+  )
+}
+
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init)
+  if (!response.ok) {
+    const detail = (await response.text()).trim()
+    throw new Error(
+      detail || `La solicitud al servidor falló (${response.status}).`,
+    )
+  }
+
+  return response
+}
+
+function formatQueryDate(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export async function listAppointments(date: Date): Promise<AppointmentView[]> {
+  const queryDate = formatQueryDate(date)
+  const response = await request(
+    `/api/appointment/schedule?queryDate=${encodeURIComponent(queryDate)}`,
+  )
+  const appointments: unknown = await response.json()
+
+  if (!Array.isArray(appointments) || !appointments.every(isAppointmentView)) {
+    throw new Error('El servidor devolvió una lista de citas no válida.')
+  }
+
+  return appointments.filter((appointment) => appointment.date === queryDate)
+}
+
+export async function listAvailableAppointmentTimes(
+  date: Date,
+  serviceId: number,
+  serviceInstanceId: number,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const params = new URLSearchParams({
+    queryDate: formatQueryDate(date),
+    serviceId: String(serviceId),
+  })
+  const response = await request(`/api/schedule/instance-by?${params}`, {
+    signal,
+  })
+  const availability: unknown = await response.json()
+
+  if (
+    !Array.isArray(availability) ||
+    !availability.every(isInstanceAvailability)
+  ) {
+    throw new Error('El servidor devolvió horarios no válidos.')
+  }
+
+  return [
+    ...new Set(
+      availability
+        .filter((instance) => instance.serviceInstanceId === serviceInstanceId)
+        .flatMap((instance) => instance.availableTimes)
+        .filter((time) => time.valid && time.count > 0)
+        .map((time) => time.timeFormatted),
+    ),
+  ].sort()
+}
+
+export async function createAppointment(
+  input: CreateAppointmentInput,
+): Promise<AppointmentView[]> {
+  if (!Number.isInteger(input.customerId) || input.customerId < 1) {
+    throw new Error('Selecciona un cliente.')
+  }
+  if (
+    !Number.isInteger(input.serviceInstanceId) ||
+    input.serviceInstanceId < 1
+  ) {
+    throw new Error('Selecciona un servicio.')
+  }
+  const date = parseAppointmentDate(input.date)
+  if (!date) {
+    throw new Error('Selecciona una fecha válida.')
+  }
+  if (isPastAppointmentDate(date)) {
+    throw new Error('No se pueden agendar citas en fechas anteriores a hoy.')
+  }
+  if (!/^\d{2}:\d{2}$/.test(input.appointmentTime)) {
+    throw new Error('Selecciona una hora válida.')
+  }
+
+  await request('/api/appointment/add', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      customerId: input.customerId,
+      serviceInstanceId: input.serviceInstanceId,
+      requestDate: input.date,
+      requestTime: input.appointmentTime,
+    }),
+  })
+
+  return listAppointments(date)
+}

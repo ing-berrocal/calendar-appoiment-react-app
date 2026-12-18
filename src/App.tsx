@@ -2,16 +2,12 @@ import { useState } from 'react'
 import {
   Avatar,
   Badge,
-  Button,
-  Calendar,
   Container,
   Content,
   Header,
   Nav,
   Sidebar,
   Sidenav,
-  Stack,
-  Panel,
 } from 'rsuite'
 import {
   Calendar as CalendarIcon,
@@ -19,7 +15,6 @@ import {
   Gear,
   Notice,
   Peoples,
-  Plus,
   Search,
   Setting,
   UserInfo,
@@ -27,36 +22,17 @@ import {
 import 'rsuite/dist/rsuite.min.css'
 import './App.css'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import {
+  AppointmentFormPage,
+  AppointmentsPage,
+} from './modules/appointments'
 import { CustomersPage } from './modules/customers'
 import { ServicesPage } from './modules/services'
-
-const appointments = [
-  {
-    time: '09:00',
-    title: 'Revisión general',
-    patient: 'María González',
-    type: 'Consulta',
-    status: 'Confirmada',
-  },
-  {
-    time: '10:30',
-    title: 'Seguimiento',
-    patient: 'Carlos Pérez',
-    type: 'Control',
-    status: 'En espera',
-  },
-  {
-    time: '12:00',
-    title: 'Primera visita',
-    patient: 'Laura Méndez',
-    type: 'Consulta',
-    status: 'Confirmada',
-  },
-]
 
 function App() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const isAppointmentFormRoute = pathname === '/appoiment/admin/add'
   const activeKey = pathname.startsWith('/services')
     ? 'services'
     : pathname.startsWith('/customers')
@@ -67,7 +43,6 @@ function App() {
     else if (key === 'patients') void navigate('/customers')
     else if (key === 'agenda') void navigate('/')
   }
-  const [selectedDate, setSelectedDate] = useState(new Date(2026, 11, 17))
   const [expanded, setExpanded] = useState(true)
 
   return (
@@ -130,14 +105,18 @@ function App() {
         <Header className="topbar">
           <div className="topbar-title">
             <span>
-              {activeKey === 'services'
+              {isAppointmentFormRoute
+                ? 'Nueva cita'
+                : activeKey === 'services'
                 ? 'Servicios'
                 : activeKey === 'patients'
                   ? 'Clientes'
                   : 'Agenda'}
             </span>
             <small>
-              {activeKey === 'services'
+              {isAppointmentFormRoute
+                ? 'Agendar una cita'
+                : activeKey === 'services'
                 ? 'Administración de servicios'
                 : activeKey === 'patients'
                   ? 'Administración de clientes'
@@ -149,7 +128,11 @@ function App() {
             <button className="icon-button" type="button" aria-label="Buscar">
               <Search />
             </button>
-            <button className="icon-button notification-button" type="button" aria-label="Notificaciones">
+            <button
+              className="icon-button notification-button"
+              type="button"
+              aria-label="Notificaciones"
+            >
               <Badge color="red" content="" />
               <Notice />
             </button>
@@ -165,92 +148,13 @@ function App() {
 
         <Content className="page-content">
           <Routes>
+            <Route
+              path="/appoiment/admin/add"
+              element={<AppointmentFormPage />}
+            />
             <Route path="/customers" element={<CustomersPage />} />
             <Route path="/services" element={<ServicesPage />} />
-            <Route path="*" element={
-            <div className="agenda-page">
-          <div className="page-heading">
-            <div>
-              <p className="eyebrow">Hoy</p>
-              <h1>Agenda de citas</h1>
-            </div>
-            <Button appearance="primary" size="lg" className="new-appointment">
-              <Plus /> Nueva cita
-            </Button>
-          </div>
-
-          <div className="stats-grid">
-            <Panel bordered className="stat-card">
-              <span className="stat-label">Citas hoy</span>
-              <strong>8</strong>
-              <small className="positive">+2 desde ayer</small>
-            </Panel>
-            <Panel bordered className="stat-card">
-              <span className="stat-label">Confirmadas</span>
-              <strong>6</strong>
-              <small>75% del total</small>
-            </Panel>
-            <Panel bordered className="stat-card">
-              <span className="stat-label">Pendientes</span>
-              <strong>2</strong>
-              <small>Requieren confirmación</small>
-            </Panel>
-          </div>
-
-          <div className="workspace-grid">
-            <Panel bordered className="calendar-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Calendario</h2>
-                  <p>Diciembre 2026</p>
-                </div>
-                <Stack spacing={8}>
-                  <Button size="sm">Hoy</Button>
-                  <Button size="sm" aria-label="Más opciones">•••</Button>
-                </Stack>
-              </div>
-              <Calendar
-                compact
-                isoWeek
-                value={selectedDate}
-                onChange={setSelectedDate}
-                onSelect={setSelectedDate}
-                bordered
-              />
-            </Panel>
-
-            <Panel bordered className="agenda-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Próximas citas</h2>
-                  <p>Jueves, 17 de diciembre</p>
-                </div>
-                <Badge content={appointments.length} color="blue" />
-              </div>
-
-              <div className="appointment-list">
-                {appointments.map((appointment) => (
-                  <article className="appointment" key={`${appointment.time}-${appointment.patient}`}>
-                    <time>{appointment.time}</time>
-                    <div className="appointment-accent" />
-                    <div className="appointment-details">
-                      <h3>{appointment.title}</h3>
-                      <p>{appointment.patient} · {appointment.type}</p>
-                    </div>
-                    <span className={appointment.status === 'Confirmada' ? 'status confirmed' : 'status waiting'}>
-                      {appointment.status}
-                    </span>
-                  </article>
-                ))}
-              </div>
-
-              <Button block appearance="ghost" className="view-all">
-                Ver todas las citas
-              </Button>
-            </Panel>
-          </div>
-            </div>
-            } />
+            <Route path="*" element={<AppointmentsPage />} />
           </Routes>
         </Content>
       </Container>

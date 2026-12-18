@@ -7,6 +7,12 @@ export interface Service {
   state: boolean
 }
 
+export interface ServiceInstance {
+  serviceInstanceId: number
+  employeeName: string | null
+  status: boolean
+}
+
 export type CreateServiceInput = Pick<
   Service,
   'title' | 'durationInMinute' | 'serviceConcurrency'
@@ -134,4 +140,32 @@ export async function updateService(
   )
 
   return listServices()
+}
+
+export async function listServiceInstances(
+  serviceId: number,
+): Promise<ServiceInstance[]> {
+  const response = await request(
+    `/api/service/instance?service-id=${encodeURIComponent(serviceId)}`,
+  )
+  const instances: unknown = await response.json()
+
+  if (!Array.isArray(instances)) {
+    throw new Error('El servidor devolvió instancias de servicio no válidas.')
+  }
+
+  return instances.filter((instance): instance is ServiceInstance => {
+    if (typeof instance !== 'object' || instance === null) {
+      return false
+    }
+
+    const value = instance as Record<string, unknown>
+    return (
+      typeof value.serviceInstanceId === 'number' &&
+      Number.isInteger(value.serviceInstanceId) &&
+      (value.employeeName === null ||
+        typeof value.employeeName === 'string') &&
+      typeof value.status === 'boolean'
+    )
+  })
 }
