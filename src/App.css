@@ -304,6 +304,12 @@
   text-align: right;
 }
 
+.service-table-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
 .services-message {
   min-height: 180px;
   display: flex;
@@ -396,6 +402,139 @@
   color: #98a2b3;
   font-size: 12px;
   font-weight: 400;
+}
+
+.service-detail-page {
+  min-width: 0;
+}
+
+.service-detail-heading {
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 22px;
+}
+
+.service-detail-heading h1 {
+  margin: 0;
+  color: #1f2937;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.service-detail-back {
+  margin: 0 0 12px -8px;
+  color: #667085;
+}
+
+.service-detail-message {
+  border: 1px solid #edf0f4;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.service-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.service-detail-card {
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  border: 1px solid #edf0f4;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.service-detail-card > span {
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.service-detail-card strong {
+  color: #344054;
+  font-size: 18px;
+}
+
+.service-instances-panel {
+  overflow: hidden;
+  border: 1px solid #edf0f4;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(16, 24, 40, 0.025);
+}
+
+.service-instances-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.service-instances-heading h2 {
+  margin: 0;
+  color: #344054;
+  font-size: 16px;
+}
+
+.service-instances-heading p {
+  margin: 4px 0 0;
+  color: #667085;
+  font-size: 13px;
+}
+
+.service-instances-count {
+  min-width: 30px;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #edf2ff;
+  color: #3157d5;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.service-instances-scroll {
+  overflow-x: auto;
+}
+
+.service-instances-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.service-instances-table th {
+  padding: 14px 18px;
+  border-bottom: 1px solid #edf0f4;
+  background: #fafbfc;
+  color: #667085;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.service-instances-table td {
+  padding: 16px 18px;
+  border-bottom: 1px solid #f0f2f5;
+  color: #475467;
+  font-size: 13px;
+}
+
+.service-instances-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.service-detail-empty {
+  min-height: 150px;
 }
 
 .form-error {
@@ -678,6 +817,14 @@
 
   .new-appointment svg {
     margin: 0;
+  }
+
+  .service-detail-heading h1 {
+    font-size: 22px;
+  }
+
+  .service-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
 }

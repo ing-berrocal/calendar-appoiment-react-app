@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, Input, InputNumber, Modal, Toggle } from 'rsuite'
 import { Plus } from '@rsuite/icons'
+import { useNavigate } from 'react-router-dom'
 import {
   createService,
   listServices,
@@ -29,6 +30,7 @@ const emptyForm: ServiceForm = {
 }
 
 function ServicesPage() {
+  const navigate = useNavigate()
   const [services, setServices] = useState<Service[]>([])
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState('')
@@ -198,14 +200,24 @@ function ServicesPage() {
                       </span>
                     </td>
                     <td className="service-action">
-                      <Button
-                        appearance="subtle"
-                        size="sm"
-                        disabled
-                        onClick={() => openEditDialog(service)}
-                      >
-                        Editar
-                      </Button>
+                      <div className="service-table-actions">
+                        <Button
+                          appearance="subtle"
+                          size="sm"
+                          onClick={() => openEditDialog(service)}
+                        >
+                          Editar
+                        </Button>
+                        <Button
+                          appearance="subtle"
+                          size="sm"
+                          onClick={() =>
+                            void navigate(`/services/${service.serviceId}`)
+                          }
+                        >
+                          Ver detalles
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
