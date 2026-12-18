@@ -398,7 +398,7 @@ export function AppointmentFormPage() {
           </Form.Group>
 
           <Form.Group controlId="appointment-instance" className="appointment-field">
-            <Form.Label>Profesional / instancia</Form.Label>
+            <Form.Label>Empleado / instancia</Form.Label>
             <Form.Control
               name="serviceInstanceId"
               accepter={SelectPicker}

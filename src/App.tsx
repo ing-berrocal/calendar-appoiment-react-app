@@ -27,6 +27,7 @@ import {
   AppointmentsPage,
 } from './modules/appointments'
 import { CustomersPage } from './modules/customers'
+import { EmployeesPage } from './modules/employees'
 import { ServicesPage } from './modules/services'
 
 function App() {
@@ -37,10 +38,13 @@ function App() {
     ? 'services'
     : pathname.startsWith('/customers')
       ? 'patients'
+      : pathname.startsWith('/employees')
+        ? 'employees'
       : 'agenda'
   const setActiveKey = (key: string) => {
     if (key === 'services') void navigate('/services')
     else if (key === 'patients') void navigate('/customers')
+    else if (key === 'employees') void navigate('/employees')
     else if (key === 'agenda') void navigate('/')
   }
   const [expanded, setExpanded] = useState(true)
@@ -76,8 +80,8 @@ function App() {
               <Nav.Item eventKey="patients" icon={<Peoples />}>
                 Clientes
               </Nav.Item>
-              <Nav.Item eventKey="staff" icon={<UserInfo />}>
-                Profesionales
+              <Nav.Item eventKey="employees" icon={<UserInfo />}>
+                Empleados
               </Nav.Item>
               <Nav.Item eventKey="services" icon={<Gear />}>
                 Servicios
@@ -111,6 +115,8 @@ function App() {
                 ? 'Servicios'
                 : activeKey === 'patients'
                   ? 'Clientes'
+                  : activeKey === 'employees'
+                    ? 'Empleados'
                   : 'Agenda'}
             </span>
             <small>
@@ -120,6 +126,8 @@ function App() {
                 ? 'Administración de servicios'
                 : activeKey === 'patients'
                   ? 'Administración de clientes'
+                  : activeKey === 'employees'
+                    ? 'Administración de empleados'
                   : '17 de diciembre, 2026'}
             </small>
           </div>
@@ -153,6 +161,7 @@ function App() {
               element={<AppointmentFormPage />}
             />
             <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/employees" element={<EmployeesPage />} />
             <Route path="/services" element={<ServicesPage />} />
             <Route path="*" element={<AppointmentsPage />} />
           </Routes>
