@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Avatar,
   Badge,
@@ -27,32 +27,12 @@ import {
 import 'rsuite/dist/rsuite.min.css'
 import './App.css'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import {
+  listAppointments,
+  type AppointmentView,
+} from './modules/appointments'
 import { CustomersPage } from './modules/customers'
 import { ServicesPage } from './modules/services'
-
-const appointments = [
-  {
-    time: '09:00',
-    title: 'Revisión general',
-    patient: 'María González',
-    type: 'Consulta',
-    status: 'Confirmada',
-  },
-  {
-    time: '10:30',
-    title: 'Seguimiento',
-    patient: 'Carlos Pérez',
-    type: 'Control',
-    status: 'En espera',
-  },
-  {
-    time: '12:00',
-    title: 'Primera visita',
-    patient: 'Laura Méndez',
-    type: 'Consulta',
-    status: 'Confirmada',
-  },
-]
 
 function App() {
   const { pathname } = useLocation()
@@ -69,6 +49,56 @@ function App() {
   }
   const [selectedDate, setSelectedDate] = useState(new Date(2026, 11, 17))
   const [expanded, setExpanded] = useState(true)
+  const [appointments, setAppointments] = useState<AppointmentView[]>([])
+  const [appointmentsLoading, setAppointmentsLoading] = useState(false)
+  const [appointmentsError, setAppointmentsError] = useState('')
+
+  useEffect(() => {
+    if (activeKey !== 'agenda') {
+      return
+    }
+
+    let cancelled = false
+
+    void Promise.resolve().then(() => {
+      if (cancelled) {
+        return
+      }
+
+      setAppointmentsLoading(true)
+      setAppointmentsError('')
+
+      return listAppointments(selectedDate)
+        .then((nextAppointments) => {
+          if (!cancelled) {
+            setAppointments(nextAppointments)
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setAppointments([])
+            setAppointmentsError(
+              'No se pudieron cargar las citas. Intenta nuevamente.',
+            )
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setAppointmentsLoading(false)
+          }
+        })
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [activeKey, selectedDate])
+
+  const selectedDateLabel = selectedDate.toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'long',
+    weekday: 'long',
+  })
 
   return (
     <Container className="app-shell">
@@ -223,26 +253,53 @@ function App() {
               <div className="panel-heading">
                 <div>
                   <h2>Próximas citas</h2>
-                  <p>Jueves, 17 de diciembre</p>
+                  <p>{selectedDateLabel}</p>
                 </div>
                 <Badge content={appointments.length} color="blue" />
               </div>
 
-              <div className="appointment-list">
-                {appointments.map((appointment) => (
-                  <article className="appointment" key={`${appointment.time}-${appointment.patient}`}>
-                    <time>{appointment.time}</time>
-                    <div className="appointment-accent" />
-                    <div className="appointment-details">
-                      <h3>{appointment.title}</h3>
-                      <p>{appointment.patient} · {appointment.type}</p>
-                    </div>
-                    <span className={appointment.status === 'Confirmada' ? 'status confirmed' : 'status waiting'}>
-                      {appointment.status}
-                    </span>
-                  </article>
-                ))}
-              </div>
+              {appointmentsError && (
+                <div className="services-error agenda-error" role="alert">
+                  {appointmentsError}
+                </div>
+              )}
+
+              {appointmentsLoading ? (
+                <div className="services-message" role="status">
+                  Cargando citas...
+                </div>
+              ) : appointments.length === 0 ? (
+                <div className="services-message">
+                  <strong>No hay citas para este día</strong>
+                  <span>Selecciona otra fecha en el calendario.</span>
+                </div>
+              ) : (
+                <div className="appointment-list">
+                  {appointments.map((appointment) => (
+                    <article className="appointment" key={appointment.id}>
+                      <time>
+                        {appointment.timeFormatted || appointment.appointmentTime}
+                      </time>
+                      <div className="appointment-accent" />
+                      <div className="appointment-details">
+                        <h3>{appointment.serviceName}</h3>
+                        <p>
+                          {appointment.fullName} · {appointment.email}
+                        </p>
+                      </div>
+                      <span
+                        className={
+                          appointment.confirmed
+                            ? 'status confirmed'
+                            : 'status waiting'
+                        }
+                      >
+                        {appointment.confirmed ? 'Confirmada' : 'En espera'}
+                      </span>
+                    </article>
+                  ))}
+                </div>
+              )}
 
               <Button block appearance="ghost" className="view-all">
                 Ver todas las citas
