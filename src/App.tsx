@@ -26,7 +26,8 @@ import {
 } from '@rsuite/icons'
 import 'rsuite/dist/rsuite.min.css'
 import './App.css'
-import ServiceManagement from './ServiceManagement'
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { ServicesPage } from './modules/services'
 
 const appointments = [
   {
@@ -53,7 +54,13 @@ const appointments = [
 ]
 
 function App() {
-  const [activeKey, setActiveKey] = useState('agenda')
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const activeKey = pathname.startsWith('/services') ? 'services' : 'agenda'
+  const setActiveKey = (key: string) => {
+    if (key === 'services') void navigate('/services')
+    else if (key === 'agenda') void navigate('/')
+  }
   const [selectedDate, setSelectedDate] = useState(new Date(2026, 11, 17))
   const [expanded, setExpanded] = useState(true)
 
@@ -143,9 +150,9 @@ function App() {
         </Header>
 
         <Content className="page-content">
-          {activeKey === 'services' ? (
-            <ServiceManagement />
-          ) : (
+          <Routes>
+            <Route path="/services" element={<ServicesPage />} />
+            <Route path="*" element={
             <div className="agenda-page">
           <div className="page-heading">
             <div>
@@ -228,7 +235,8 @@ function App() {
             </Panel>
           </div>
             </div>
-          )}
+            } />
+          </Routes>
         </Content>
       </Container>
     </Container>

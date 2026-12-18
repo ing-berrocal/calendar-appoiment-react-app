@@ -6,7 +6,7 @@ import {
   listServices,
   updateService,
   type Service,
-} from './services/serviceApi'
+} from './serviceApi'
 
 interface ServiceForm {
   title: string
@@ -17,12 +17,12 @@ interface ServiceForm {
 
 const emptyForm: ServiceForm = {
   title: '',
-  durationInMinute: 0,
+  durationInMinute: 1,
   serviceConcurrency: 1,
   state: true,
 }
 
-function ServiceManagement() {
+function ServicesPage() {
   const [services, setServices] = useState<Service[]>([])
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState('')
@@ -66,13 +66,18 @@ function ServiceManagement() {
     const duration = form.durationInMinute
     const concurrency = form.serviceConcurrency
 
-    if (!title) {
-      setFormError('El nombre del servicio es obligatorio.')
+    if (title.length < 3) {
+      setFormError('El nombre del servicio debe tener al menos 3 caracteres.')
       return
     }
 
-    if (duration === null || !Number.isFinite(duration) || duration < 0) {
-      setFormError('La duración debe ser un número igual o mayor a 0.')
+    if (
+      duration === null ||
+      !Number.isInteger(duration) ||
+      duration < 1 ||
+      duration > 60
+    ) {
+      setFormError('La duración debe ser un número entero entre 1 y 60.')
       return
     }
 
@@ -90,39 +95,33 @@ function ServiceManagement() {
     setFormError('')
 
     try {
-      let savedService: Service
       if (editingService) {
-        savedService = await updateService(editingService.serviceId, {
+        setServices(await updateService(editingService.serviceId, {
           title,
           durationInMinute: duration,
           state: form.state,
-        })
+        }))
       } else {
         if (concurrency === null) {
           setFormError('Las instancias deben ser un número entero mínimo de 1.')
           return
         }
 
-        savedService = await createService({
+        setServices(await createService({
           title,
           durationInMinute: duration,
           serviceConcurrency: concurrency,
-        })
+        }))
       }
 
-      setServices((currentServices) =>
-        editingService
-          ? currentServices.map((service) =>
-              service.serviceId === savedService.serviceId
-                ? savedService
-                : service,
-            )
-          : [...currentServices, savedService],
-      )
       setDialogOpen(false)
       setPageError('')
-    } catch {
-      setFormError('No se pudo guardar el servicio. Intenta nuevamente.')
+    } catch (error) {
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo guardar el servicio. Intenta nuevamente.',
+      )
     } finally {
       setSaving(false)
     }
@@ -181,7 +180,7 @@ function ServiceManagement() {
               <tbody>
                 {services.map((service) => (
                   <tr key={service.serviceId}>
-                    <td className="service-code">{service.code}</td>
+                    <td className="service-code">{service.code ?? 'Sin código'}</td>
                     <td className="service-name">{service.title}</td>
                     <td>{service.durationInMinute} min</td>
                     <td>{service.serviceConcurrency}</td>
@@ -244,7 +243,8 @@ function ServiceManagement() {
             <label className="service-field">
               <span>Duración en minutos</span>
               <InputNumber
-                min={0}
+                min={1}
+                max={60}
                 step={1}
                 value={form.durationInMinute ?? undefined}
                 onChange={(durationInMinute) =>
@@ -330,4 +330,4 @@ function ServiceManagement() {
   )
 }
 
-export default ServiceManagement
+export default ServicesPage
