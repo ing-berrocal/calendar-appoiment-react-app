@@ -22,6 +22,10 @@ export interface CreateAppointmentInput {
   appointmentTime: string
 }
 
+export type UpdateAppointmentInput = Omit<CreateAppointmentInput, 'customerId'> & {
+  customerId?: number
+}
+
 interface AvailableTime {
   timeFormatted: string
   valid: boolean
@@ -194,6 +198,44 @@ export async function createAppointment(
   })
 
   return listAppointments(date)
+}
+
+export async function updateAppointment(
+  appointmentId: number,
+  input: UpdateAppointmentInput,
+): Promise<void> {
+  if (!Number.isInteger(appointmentId) || appointmentId < 1) {
+    throw new Error('Selecciona una cita válida.')
+  }
+  if (
+    !Number.isInteger(input.serviceInstanceId) ||
+    input.serviceInstanceId < 1
+  ) {
+    throw new Error('Selecciona una instancia del servicio.')
+  }
+  const date = parseAppointmentDate(input.date)
+  if (!date) {
+    throw new Error('Selecciona una fecha válida.')
+  }
+  if (isPastAppointmentDate(date)) {
+    throw new Error('No se pueden agendar citas en fechas anteriores a hoy.')
+  }
+  if (!/^\d{2}:\d{2}$/.test(input.appointmentTime)) {
+    throw new Error('Selecciona una hora válida.')
+  }
+
+  await request(`/api/appointment/edit/${encodeURIComponent(appointmentId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...(input.customerId !== undefined
+        ? { customerId: input.customerId }
+        : {}),
+      serviceInstanceId: input.serviceInstanceId,
+      requestDate: input.date,
+      requestTime: input.appointmentTime,
+    }),
+  })
 }
 
 export async function inactivateAppointment(appointmentId: number): Promise<void> {

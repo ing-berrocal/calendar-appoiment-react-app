@@ -216,19 +216,38 @@ export function AppointmentsPage() {
                   >
                     {appointment.confirmed ? 'Confirmada' : 'En espera'}
                   </span>
-                  <Button
-                    appearance="subtle"
-                    color="red"
-                    size="sm"
-                    className="deactivate-button"
-                    loading={inactivatingAppointmentIds.has(appointment.id)}
-                    disabled={inactivatingAppointmentIds.has(appointment.id)}
-                    onClick={() =>
-                      void handleInactivateAppointment(appointment.id)
-                    }
-                  >
-                    Inactivar
-                  </Button>
+                  <div className="appointment-actions">
+                    <Button
+                      appearance="subtle"
+                      size="sm"
+                      onClick={() =>
+                        void navigate(
+                          `/appoiment/admin/edit/${appointment.id}`,
+                          {
+                            state: {
+                              appointment,
+                              date: appointment.date,
+                            },
+                          },
+                        )
+                      }
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      appearance="subtle"
+                      color="red"
+                      size="sm"
+                      className="deactivate-button"
+                      loading={inactivatingAppointmentIds.has(appointment.id)}
+                      disabled={inactivatingAppointmentIds.has(appointment.id)}
+                      onClick={() =>
+                        void handleInactivateAppointment(appointment.id)
+                      }
+                    >
+                      Inactivar
+                    </Button>
+                  </div>
                 </article>
               ))}
             </div>

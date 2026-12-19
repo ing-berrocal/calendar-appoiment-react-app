@@ -100,7 +100,13 @@
   border-bottom: 1px solid #f0f2f5;
 }
 
-.appointment .deactivate-button {
+.appointment-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.appointment-actions .rs-btn {
   white-space: nowrap;
 }
 

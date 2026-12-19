@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { AutoComplete, Button, DatePicker, Form, Panel, SelectPicker } from 'rsuite'
 import esES from 'rsuite/esm/locales/es_ES'
-import { createAppointment, listAvailableAppointmentTimes } from './appointmentApi'
+import {
+  createAppointment,
+  listAvailableAppointmentTimes,
+  updateAppointment,
+  type AppointmentView,
+} from './appointmentApi'
 import {
   getAppointmentDateFromState,
   formatAppointmentDate,
@@ -33,6 +38,58 @@ interface AvailabilityResult {
   error: string
 }
 
+type EditableAppointment = Pick<
+  AppointmentView,
+  | 'id'
+  | 'date'
+  | 'appointmentTime'
+  | 'timeFormatted'
+  | 'serviceInstanceId'
+  | 'customerId'
+  | 'fullName'
+  | 'serviceName'
+>
+
+function isEditableAppointment(value: unknown): value is EditableAppointment {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const appointment = value as Record<string, unknown>
+  return (
+    typeof appointment.id === 'number' &&
+    Number.isInteger(appointment.id) &&
+    typeof appointment.date === 'string' &&
+    parseAppointmentDate(appointment.date) !== null &&
+    typeof appointment.appointmentTime === 'string' &&
+    typeof appointment.timeFormatted === 'string' &&
+    typeof appointment.serviceInstanceId === 'number' &&
+    (appointment.customerId === null ||
+      typeof appointment.customerId === 'number') &&
+    typeof appointment.fullName === 'string' &&
+    typeof appointment.serviceName === 'string'
+  )
+}
+
+function getEditAppointment(
+  state: unknown,
+  routeAppointmentId: string | undefined,
+): EditableAppointment | null {
+  if (!routeAppointmentId || typeof state !== 'object' || state === null) {
+    return null
+  }
+
+  const stateAppointment = (state as Record<string, unknown>).appointment
+  const appointmentId = Number(routeAppointmentId)
+  return (
+    Number.isInteger(appointmentId) &&
+    isEditableAppointment(stateAppointment) &&
+    stateAppointment.id === appointmentId
+  )
+    ? stateAppointment
+    : null
+}
+
 function getDateKey(date: Date | null): string | null {
   return date && !Number.isNaN(date.getTime())
     ? formatAppointmentDate(date)
@@ -42,8 +99,11 @@ function getDateKey(date: Date | null): string | null {
 export function AppointmentFormPage() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { appointmentId: routeAppointmentId } = useParams()
+  const isEditMode = routeAppointmentId !== undefined
+  const editAppointment = getEditAppointment(location.state, routeAppointmentId)
   const [customers, setCustomers] = useState<Customer[]>([])
-  const [customersLoading, setCustomersLoading] = useState(true)
+  const [customersLoading, setCustomersLoading] = useState(!isEditMode)
   const [customersError, setCustomersError] = useState('')
   const [services, setServices] = useState<Service[]>([])
   const [servicesLoading, setServicesLoading] = useState(true)
@@ -54,28 +114,41 @@ export function AppointmentFormPage() {
   const serviceRequestId = useRef(0)
   const [availability, setAvailability] = useState<AvailabilityResult | null>(null)
   const [availabilityAttempt, setAvailabilityAttempt] = useState(0)
+  const [resolvedEditServiceId, setResolvedEditServiceId] = useState<
+    number | null
+  >(null)
   const [form, setForm] = useState<AppointmentForm>(() => {
-    const initialDate = getAppointmentDateFromState(location.state) ?? new Date()
+    const initialDate = editAppointment
+      ? parseAppointmentDate(editAppointment.date) ?? new Date()
+      : getAppointmentDateFromState(location.state) ?? new Date()
     return {
-      customerId: null,
-      customerSearch: '',
+      customerId: editAppointment?.customerId ?? null,
+      customerSearch: editAppointment?.fullName ?? '',
       serviceId: null,
-      serviceInstanceId: null,
+      serviceInstanceId: editAppointment?.serviceInstanceId ?? null,
       date: isPastAppointmentDate(initialDate) ? new Date() : initialDate,
-      appointmentTime: '',
+      appointmentTime: editAppointment
+        ? editAppointment.timeFormatted ||
+          editAppointment.appointmentTime.slice(0, 5)
+        : '',
     }
   })
-  const [formError, setFormError] = useState('')
+  const [formError, setFormError] = useState(
+    isEditMode && !editAppointment
+      ? 'No se encontró la cita. Vuelve a la agenda y selecciónala nuevamente.'
+      : '',
+  )
   const [saving, setSaving] = useState(false)
   const dateKey = getDateKey(form.date)
+  const selectedServiceId = form.serviceId ?? resolvedEditServiceId
   const availabilityKey =
-    form.serviceId !== null &&
+    selectedServiceId !== null &&
     form.serviceInstanceId !== null &&
     dateKey &&
     form.date &&
     !isPastAppointmentDate(form.date)
       ? JSON.stringify([
-          form.serviceId,
+          selectedServiceId,
           form.serviceInstanceId,
           dateKey,
           availabilityAttempt,
@@ -86,13 +159,82 @@ export function AppointmentFormPage() {
       ? availability
       : null
   const availabilityLoading = Boolean(availabilityKey && !currentAvailability)
+  const matchingEditServices = editAppointment
+    ? services.filter((service) => service.title === editAppointment.serviceName)
+    : []
+  const editServiceResolutionError =
+    isEditMode &&
+    editAppointment &&
+    selectedServiceId === null &&
+    !servicesLoading &&
+    !servicesError &&
+    matchingEditServices.length !== 1
+      ? matchingEditServices.length === 0
+        ? 'No se pudo identificar el servicio de esta cita. Selecciona un servicio para continuar.'
+        : 'Hay varios servicios con el mismo nombre; no se puede identificar el servicio de esta cita.'
+      : ''
+  const displayedFormError = formError || editServiceResolutionError
   const customerOptions = customers.map((customer) => ({
     label: `${customer.fullname} · ${customer.documentNumber || customer.email} (#${customer.id})`,
     value: `${customer.fullname} · ${customer.documentNumber || customer.email} (#${customer.id})`,
     customerId: customer.id,
   }))
 
+  const loadServiceInstances = useCallback(
+    async (serviceId: number | null, currentInstanceId: number | null = null) => {
+      const requestId = ++serviceRequestId.current
+      setServiceInstances([])
+      setFormError('')
+
+      if (serviceId === null) {
+        setServiceInstancesLoading(false)
+        return
+      }
+
+      setServiceInstancesLoading(true)
+      try {
+        const nextInstances = await listServiceInstances(serviceId)
+        if (requestId === serviceRequestId.current) {
+          const selectableInstances = nextInstances.filter(
+            (instance) =>
+              instance.status ||
+              instance.serviceInstanceId === currentInstanceId,
+          )
+          setServiceInstances(selectableInstances)
+          if (
+            currentInstanceId !== null &&
+            !selectableInstances.some(
+              (instance) => instance.serviceInstanceId === currentInstanceId,
+            )
+          ) {
+            setForm((current) => ({ ...current, serviceInstanceId: null }))
+            setFormError(
+              'La instancia actual ya no está disponible. Selecciona otra.',
+            )
+          }
+        }
+      } catch (error) {
+        if (requestId === serviceRequestId.current) {
+          setFormError(
+            error instanceof Error
+              ? error.message
+              : 'No se pudieron cargar las instancias del servicio.',
+          )
+        }
+      } finally {
+        if (requestId === serviceRequestId.current) {
+          setServiceInstancesLoading(false)
+        }
+      }
+    },
+    [],
+  )
+
   useEffect(() => {
+    if (isEditMode) {
+      return
+    }
+
     let cancelled = false
 
     void listCustomers()
@@ -119,7 +261,7 @@ export function AppointmentFormPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [isEditMode])
 
   useEffect(() => {
     let cancelled = false
@@ -127,7 +269,25 @@ export function AppointmentFormPage() {
     void listServices()
       .then((nextServices) => {
         if (!cancelled) {
-          setServices(nextServices.filter((service) => service.state))
+          const availableServices = nextServices.filter(
+            (service) =>
+              service.state || service.title === editAppointment?.serviceName,
+          )
+          setServices(availableServices)
+
+          if (editAppointment) {
+            const matchingServices = availableServices.filter(
+              (service) => service.title === editAppointment.serviceName,
+            )
+            if (matchingServices.length === 1) {
+              const serviceId = matchingServices[0].serviceId
+              setResolvedEditServiceId(serviceId)
+              void loadServiceInstances(
+                serviceId,
+                editAppointment.serviceInstanceId,
+              )
+            }
+          }
         }
       })
       .catch((error: unknown) => {
@@ -149,7 +309,7 @@ export function AppointmentFormPage() {
     return () => {
       cancelled = true
     }
-  }, [serviceLoadAttempt])
+  }, [editAppointment, loadServiceInstances, serviceLoadAttempt])
 
   useEffect(() => {
     return () => {
@@ -158,7 +318,7 @@ export function AppointmentFormPage() {
   }, [])
 
   useEffect(() => {
-    const serviceId = form.serviceId
+    const serviceId = selectedServiceId
     const instanceId = form.serviceInstanceId
     const date = dateKey ? parseAppointmentDate(dateKey) : null
     if (!availabilityKey || serviceId === null || instanceId === null || !date) {
@@ -176,7 +336,21 @@ export function AppointmentFormPage() {
     )
       .then((times) => {
         if (!cancelled) {
-          setAvailability({ key: availabilityKey, times, error: '' })
+          const currentAppointmentTime = editAppointment
+            ? editAppointment.timeFormatted ||
+              editAppointment.appointmentTime.slice(0, 5)
+            : ''
+          const availableTimes =
+            editAppointment &&
+            editAppointment.serviceInstanceId === instanceId &&
+            editAppointment.date === formatAppointmentDate(date)
+              ? [...new Set([...times, currentAppointmentTime])].sort()
+              : times
+          setAvailability({
+            key: availabilityKey,
+            times: availableTimes,
+            error: '',
+          })
         }
       })
       .catch(() => {
@@ -193,46 +367,17 @@ export function AppointmentFormPage() {
       cancelled = true
       controller.abort()
     }
-  }, [availabilityKey, dateKey, form.serviceId, form.serviceInstanceId])
-
-  async function handleServiceChange(serviceId: number | null) {
-    if (serviceId === form.serviceId) {
-      return
-    }
-
-    const requestId = ++serviceRequestId.current
-    setServiceInstances([])
-    setFormError('')
-
-    if (serviceId === null) {
-      setServiceInstancesLoading(false)
-      return
-    }
-
-    setServiceInstancesLoading(true)
-    try {
-      const nextInstances = await listServiceInstances(serviceId)
-      if (requestId === serviceRequestId.current) {
-        setServiceInstances(nextInstances.filter((instance) => instance.status))
-      }
-    } catch (error) {
-      if (requestId === serviceRequestId.current) {
-        setFormError(
-          error instanceof Error
-            ? error.message
-            : 'No se pudieron cargar las instancias del servicio.',
-        )
-      }
-    } finally {
-      if (requestId === serviceRequestId.current) {
-        setServiceInstancesLoading(false)
-      }
-    }
-  }
+  }, [
+    availabilityKey,
+    dateKey,
+    editAppointment,
+    form.serviceInstanceId,
+    selectedServiceId,
+  ])
 
   function handleFormChange(value: AppointmentForm) {
     const availabilityChanged =
-      value.serviceId !== form.serviceId ||
+      value.serviceId !== selectedServiceId ||
       value.serviceInstanceId !== form.serviceInstanceId ||
       getDateKey(value.date) !== dateKey
 
@@ -240,17 +385,14 @@ export function AppointmentFormPage() {
       setAvailabilityAttempt((attempt) => attempt + 1)
     }
 
-    setForm((current) => {
-      const serviceChanged = value.serviceId !== current.serviceId
-
-      return {
-        ...value,
-        customerId:
-          customerOptions.find((option) => option.value === value.customerSearch)
-            ?.customerId ?? null,
-        serviceInstanceId: serviceChanged ? null : value.serviceInstanceId,
-        appointmentTime: availabilityChanged ? '' : value.appointmentTime,
-      }
+    const serviceChanged = value.serviceId !== selectedServiceId
+    setForm({
+      ...value,
+      customerId:
+        customerOptions.find((option) => option.value === value.customerSearch)
+          ?.customerId ?? null,
+      serviceInstanceId: serviceChanged ? null : value.serviceInstanceId,
+      appointmentTime: availabilityChanged ? '' : value.appointmentTime,
     })
   }
 
@@ -261,7 +403,7 @@ export function AppointmentFormPage() {
   }
 
   async function handleSubmit() {
-    if (form.customerId === null) {
+    if (!editAppointment && form.customerId === null) {
       setFormError('Selecciona un cliente.')
       return
     }
@@ -289,18 +431,33 @@ export function AppointmentFormPage() {
     setSaving(true)
     setFormError('')
     try {
-      await createAppointment({
-        customerId: form.customerId,
+      const input = {
         serviceInstanceId: form.serviceInstanceId,
         date: formatAppointmentDate(form.date),
         appointmentTime: form.appointmentTime,
-      })
+      }
+
+      if (editAppointment) {
+        await updateAppointment(editAppointment.id, {
+          ...input,
+          ...(editAppointment.customerId !== null
+            ? { customerId: editAppointment.customerId }
+            : {}),
+        })
+      } else if (form.customerId !== null) {
+        await createAppointment({ ...input, customerId: form.customerId })
+      } else {
+        setFormError('Selecciona un cliente.')
+        return
+      }
       returnToAgenda(form.date)
     } catch (error) {
       setFormError(
         error instanceof Error
           ? error.message
-          : 'No se pudo crear la cita. Intenta nuevamente.',
+          : editAppointment
+            ? 'No se pudo actualizar la cita. Intenta nuevamente.'
+            : 'No se pudo crear la cita. Intenta nuevamente.',
       )
     } finally {
       setSaving(false)
@@ -312,14 +469,16 @@ export function AppointmentFormPage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">Agenda</p>
-          <h1>Nueva cita</h1>
+          <h1>{isEditMode ? 'Editar cita' : 'Nueva cita'}</h1>
           <p className="appointment-form-description">
-            Completa los datos para agendar una cita.
+            {isEditMode
+              ? 'Actualiza la fecha, hora o servicio de la cita.'
+              : 'Completa los datos para agendar una cita.'}
           </p>
         </div>
       </div>
 
-      {customersError && (
+      {customersError && !isEditMode && (
         <div className="services-error" role="alert">
           {customersError}
         </div>
@@ -328,28 +487,38 @@ export function AppointmentFormPage() {
       <Panel bordered className="appointment-form-panel">
         <Form
           className="appointment-form"
-          formValue={form}
+          formValue={{ ...form, serviceId: selectedServiceId }}
           onChange={(value) => handleFormChange(value as AppointmentForm)}
           onSubmit={() => void handleSubmit()}
         >
-          <Form.Group controlId="appointment-customer" className="appointment-field">
-            <Form.Label>Cliente</Form.Label>
-            <Form.Control
-              name="customerSearch"
-              accepter={AutoComplete}
-              autoComplete="off"
-              disabled={customersLoading || Boolean(customersError)}
-              placeholder={
-                customersLoading
-                  ? 'Cargando clientes...'
-                  : customers.length === 0
-                    ? 'No hay clientes disponibles'
-                    : 'Escribe para buscar un cliente'
-              }
-              data={customerOptions}
-            />
-            <Form.Text>Selecciona un cliente de las sugerencias.</Form.Text>
-          </Form.Group>
+          {editAppointment ? (
+            <div className="appointment-field appointment-customer-readonly">
+              <span>Cliente</span>
+              <strong>{editAppointment.fullName || 'Sin cliente asignado'}</strong>
+            </div>
+          ) : (
+            <Form.Group
+              controlId="appointment-customer"
+              className="appointment-field"
+            >
+              <Form.Label>Cliente</Form.Label>
+              <Form.Control
+                name="customerSearch"
+                accepter={AutoComplete}
+                autoComplete="off"
+                disabled={customersLoading || Boolean(customersError)}
+                placeholder={
+                  customersLoading
+                    ? 'Cargando clientes...'
+                    : customers.length === 0
+                      ? 'No hay clientes disponibles'
+                      : 'Escribe para buscar un cliente'
+                }
+                data={customerOptions}
+              />
+              <Form.Text>Selecciona un cliente de las sugerencias.</Form.Text>
+            </Form.Group>
+          )}
 
           <Form.Group controlId="appointment-service" className="appointment-field">
             <Form.Label>Servicio</Form.Label>
@@ -373,7 +542,7 @@ export function AppointmentFormPage() {
                 value: service.serviceId,
               }))}
               onChange={(serviceId) =>
-                void handleServiceChange(
+                void loadServiceInstances(
                   typeof serviceId === 'number' ? serviceId : null,
                 )
               }
@@ -407,7 +576,7 @@ export function AppointmentFormPage() {
               searchable
               loading={serviceInstancesLoading}
               placeholder={
-                form.serviceId === null
+                selectedServiceId === null
                   ? 'Selecciona primero un servicio'
                   : serviceInstancesLoading
                     ? 'Cargando instancias...'
@@ -416,7 +585,7 @@ export function AppointmentFormPage() {
                       : 'Selecciona una instancia'
               }
               disabled={
-                form.serviceId === null ||
+                selectedServiceId === null ||
                 serviceInstancesLoading ||
                 serviceInstances.length === 0
               }
@@ -498,9 +667,9 @@ export function AppointmentFormPage() {
               </div>
             )}
 
-          {formError && (
+          {displayedFormError && (
             <div className="services-error form-error" role="alert">
-              {formError}
+              {displayedFormError}
             </div>
           )}
 
@@ -518,16 +687,18 @@ export function AppointmentFormPage() {
               type="submit"
               loading={saving}
               disabled={
-                customersLoading ||
-                Boolean(customersError) ||
+                (isEditMode && !editAppointment) ||
+                (!isEditMode &&
+                  (customersLoading || Boolean(customersError))) ||
                 servicesLoading ||
                 Boolean(servicesError) ||
+                serviceInstancesLoading ||
                 !currentAvailability ||
                 Boolean(currentAvailability.error) ||
                 !currentAvailability.times.includes(form.appointmentTime)
               }
             >
-              Guardar cita
+              {isEditMode ? 'Guardar cambios' : 'Guardar cita'}
             </Button>
           </div>
         </Form>
