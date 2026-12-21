@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Badge, Button, Calendar, Panel, Stack } from 'rsuite'
+import { Badge, Button, Calendar, Input, Modal, Panel, Stack } from 'rsuite'
 import { Plus } from '@rsuite/icons'
 import {
   inactivateAppointment,
@@ -24,10 +24,16 @@ export function AppointmentsPage() {
   const [appointmentsLoading, setAppointmentsLoading] = useState(false)
   const [appointmentsError, setAppointmentsError] = useState('')
   const [appointmentActionError, setAppointmentActionError] = useState('')
+  const [appointmentToInactivate, setAppointmentToInactivate] =
+    useState<AppointmentView | null>(null)
+  const [inactivationNote, setInactivationNote] = useState('')
   const [inactivatingAppointmentIds, setInactivatingAppointmentIds] = useState(
     () => new Set<number>(),
   )
   const [appointmentsRefresh, setAppointmentsRefresh] = useState(0)
+  const isInactivationPending =
+    appointmentToInactivate !== null &&
+    inactivatingAppointmentIds.has(appointmentToInactivate.id)
 
   useEffect(() => {
     let cancelled = false
@@ -66,13 +72,39 @@ export function AppointmentsPage() {
     }
   }, [appointmentsRefresh, selectedDate])
 
-  async function handleInactivateAppointment(appointmentId: number) {
+  function closeInactivationDialog() {
+    if (isInactivationPending) {
+      return
+    }
+
+    setAppointmentToInactivate(null)
+    setInactivationNote('')
+    setAppointmentActionError('')
+  }
+
+  async function handleInactivateAppointment(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault()
+    if (!appointmentToInactivate) {
+      return
+    }
+
+    const note = inactivationNote.trim()
+    if (!note) {
+      setAppointmentActionError('Escribe una nota para inactivar la cita.')
+      return
+    }
+
+    const appointmentId = appointmentToInactivate.id
     setAppointmentActionError('')
     setInactivatingAppointmentIds((current) => new Set(current).add(appointmentId))
 
     try {
-      await inactivateAppointment(appointmentId)
+      await inactivateAppointment(appointmentId, note)
       setAppointmentsRefresh((current) => current + 1)
+      setAppointmentToInactivate(null)
+      setInactivationNote('')
     } catch (error) {
       setAppointmentActionError(
         error instanceof Error
@@ -178,12 +210,6 @@ export function AppointmentsPage() {
               {appointmentsError}
             </div>
           )}
-          {appointmentActionError && (
-            <div className="services-error agenda-error" role="alert">
-              {appointmentActionError}
-            </div>
-          )}
-
           {appointmentsLoading ? (
             <div className="services-message" role="status">
               Cargando citas...
@@ -241,9 +267,11 @@ export function AppointmentsPage() {
                       className="deactivate-button"
                       loading={inactivatingAppointmentIds.has(appointment.id)}
                       disabled={inactivatingAppointmentIds.has(appointment.id)}
-                      onClick={() =>
-                        void handleInactivateAppointment(appointment.id)
-                      }
+                      onClick={() => {
+                        setAppointmentActionError('')
+                        setInactivationNote('')
+                        setAppointmentToInactivate(appointment)
+                      }}
                     >
                       Inactivar
                     </Button>
@@ -258,6 +286,64 @@ export function AppointmentsPage() {
           </Button>
         </Panel>
       </div>
+
+      <Modal
+        open={appointmentToInactivate !== null}
+        onClose={closeInactivationDialog}
+        size="sm"
+        className="inactivation-modal"
+      >
+        <Modal.Header>
+          <Modal.Title>Inactivar cita</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p>
+            Añade una nota para registrar la inactivación de{' '}
+            <strong>{appointmentToInactivate?.fullName}</strong>.
+          </p>
+          <form
+            id="inactivation-form"
+            onSubmit={(event) => void handleInactivateAppointment(event)}
+          >
+            <label className="appointment-field inactivation-note-field">
+              <span>Nota <span aria-hidden="true">*</span></span>
+              <Input
+                as="textarea"
+                rows={4}
+                autoFocus
+                required
+                value={inactivationNote}
+                disabled={isInactivationPending}
+                placeholder="Escribe el motivo de la inactivación"
+                onChange={(value) => setInactivationNote(value)}
+              />
+            </label>
+          </form>
+          {appointmentActionError && (
+            <div className="services-error form-error" role="alert">
+              {appointmentActionError}
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            appearance="subtle"
+            onClick={closeInactivationDialog}
+            disabled={isInactivationPending}
+          >
+            Cancelar
+          </Button>
+          <Button
+            appearance="primary"
+            type="submit"
+            form="inactivation-form"
+            loading={isInactivationPending}
+            disabled={isInactivationPending || !inactivationNote.trim()}
+          >
+            Confirmar inactivación
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   )
 }

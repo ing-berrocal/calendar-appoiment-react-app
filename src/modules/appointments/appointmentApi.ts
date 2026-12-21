@@ -238,14 +238,24 @@ export async function updateAppointment(
   })
 }
 
-export async function inactivateAppointment(appointmentId: number): Promise<void> {
+export async function inactivateAppointment(
+  appointmentId: number,
+  note: string,
+): Promise<void> {
   if (!Number.isInteger(appointmentId) || appointmentId < 1) {
     throw new Error('Selecciona una cita válida.')
+  }
+  if (typeof note !== 'string' || note.trim().length === 0) {
+    throw new Error('Escribe una nota para inactivar la cita.')
   }
 
   await request('/api/appointment/edit-status', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ appointmentId }),
+    body: JSON.stringify({
+      appointmentId,
+      status: 'inactive',
+      note: note.trim(),
+    }),
   })
 }

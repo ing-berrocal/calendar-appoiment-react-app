@@ -179,6 +179,15 @@
   box-shadow: 0 4px 14px rgba(16, 24, 40, 0.025);
 }
 
+.inactivation-modal .inactivation-note-field {
+  margin-bottom: 0;
+}
+
+.inactivation-modal .inactivation-note-field textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
 .appointment-form {
   display: flex;
   flex-direction: column;
