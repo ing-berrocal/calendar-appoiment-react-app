@@ -94,10 +94,20 @@
 .appointment {
   min-height: 78px;
   display: grid;
-  grid-template-columns: 48px 3px minmax(0, 1fr) auto;
+  grid-template-columns: 48px 3px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   border-bottom: 1px solid #f0f2f5;
+}
+
+.appointment-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.appointment-actions .rs-btn {
+  white-space: nowrap;
 }
 
 .appointment time {
@@ -139,9 +149,24 @@
   color: #169b62;
 }
 
-.status.waiting {
+.status.created {
   background: #fff4df;
   color: #b7791f;
+}
+
+.status.cancelled {
+  background: #fff1f0;
+  color: #b42318;
+}
+
+.status.no-show {
+  background: #fff4df;
+  color: #b54708;
+}
+
+.status.attended {
+  background: #edf2ff;
+  color: #3157d5;
 }
 
 .view-all {
@@ -167,6 +192,47 @@
   border-radius: 10px;
   background: #fff;
   box-shadow: 0 4px 14px rgba(16, 24, 40, 0.025);
+}
+
+.appointment-status-form {
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.appointment-status-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.appointment-status-heading h2 {
+  margin: 0;
+  color: #344054;
+  font-size: 16px;
+}
+
+.appointment-status-heading span {
+  color: #667085;
+  font-size: 13px;
+}
+
+.appointment-status-help {
+  margin: -8px 0 16px;
+  color: #667085;
+  font-size: 13px;
+}
+
+.appointment-status-note textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.appointment-status-form .appointment-form-actions {
+  justify-content: flex-start;
 }
 
 .appointment-form {
@@ -222,11 +288,7 @@
   }
 
   .appointment {
-    grid-template-columns: 44px 3px minmax(0, 1fr);
-  }
-
-  .appointment .status {
-    display: none;
+    grid-template-columns: 44px 3px minmax(0, 1fr) auto auto;
   }
 
   .appointment-field-row {

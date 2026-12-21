@@ -1,5 +1,18 @@
 import { isPastAppointmentDate, parseAppointmentDate } from './appointmentDate'
 
+export const APPOINTMENT_STATUS_OPTIONS = [
+  { value: 'CREATED', label: 'Creada' },
+  { value: 'CONFIRMED', label: 'Confirmada' },
+  { value: 'CANCELLED', label: 'Cancelada' },
+  { value: 'NO_SHOW', label: 'No presentado' },
+  { value: 'ATTENDED', label: 'Atendida' },
+] as const
+
+export type AppointmentStatusCode =
+  (typeof APPOINTMENT_STATUS_OPTIONS)[number]['value']
+export type AppointmentStatus =
+  (typeof APPOINTMENT_STATUS_OPTIONS)[number]['label']
+
 export interface AppointmentView {
   id: number
   date: string
@@ -11,6 +24,7 @@ export interface AppointmentView {
   telephoneNumber: string
   serviceName: string
   confirmed: boolean
+  status: AppointmentStatus
   time: number
   timeFormatted: string
 }
@@ -20,6 +34,10 @@ export interface CreateAppointmentInput {
   serviceInstanceId: number
   date: string
   appointmentTime: string
+}
+
+export type UpdateAppointmentInput = Omit<CreateAppointmentInput, 'customerId'> & {
+  customerId?: number
 }
 
 interface AvailableTime {
@@ -57,9 +75,32 @@ function isAppointmentView(value: unknown): value is AppointmentView {
     typeof appointment.telephoneNumber === 'string' &&
     typeof appointment.serviceName === 'string' &&
     typeof appointment.confirmed === 'boolean' &&
+    isAppointmentStatus(appointment.status) &&
     typeof appointment.time === 'number' &&
     typeof appointment.timeFormatted === 'string'
   )
+}
+
+export function isAppointmentStatus(
+  value: unknown,
+): value is AppointmentStatus {
+  return (
+    typeof value === 'string' &&
+    APPOINTMENT_STATUS_OPTIONS.some((option) => option.label === value)
+  )
+}
+
+export function getAppointmentStatusCode(
+  status: AppointmentStatus,
+): AppointmentStatusCode {
+  const option = APPOINTMENT_STATUS_OPTIONS.find(
+    (candidate) => candidate.label === status,
+  )
+  if (!option) {
+    throw new Error('El estado de la cita no es válido.')
+  }
+
+  return option.value
 }
 
 function isAvailableTime(value: unknown): value is AvailableTime {
@@ -194,4 +235,68 @@ export async function createAppointment(
   })
 
   return listAppointments(date)
+}
+
+export async function updateAppointment(
+  appointmentId: number,
+  input: UpdateAppointmentInput,
+): Promise<void> {
+  if (!Number.isInteger(appointmentId) || appointmentId < 1) {
+    throw new Error('Selecciona una cita válida.')
+  }
+  if (
+    !Number.isInteger(input.serviceInstanceId) ||
+    input.serviceInstanceId < 1
+  ) {
+    throw new Error('Selecciona una instancia del servicio.')
+  }
+  const date = parseAppointmentDate(input.date)
+  if (!date) {
+    throw new Error('Selecciona una fecha válida.')
+  }
+  if (isPastAppointmentDate(date)) {
+    throw new Error('No se pueden agendar citas en fechas anteriores a hoy.')
+  }
+  if (!/^\d{2}:\d{2}$/.test(input.appointmentTime)) {
+    throw new Error('Selecciona una hora válida.')
+  }
+
+  await request(`/api/appointment/edit/${encodeURIComponent(appointmentId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...(input.customerId !== undefined
+        ? { customerId: input.customerId }
+        : {}),
+      serviceInstanceId: input.serviceInstanceId,
+      requestDate: input.date,
+      requestTime: input.appointmentTime,
+    }),
+  })
+}
+
+export async function updateAppointmentStatus(
+  appointmentId: number,
+  status: AppointmentStatusCode,
+  note: string,
+): Promise<void> {
+  if (!Number.isInteger(appointmentId) || appointmentId < 1) {
+    throw new Error('Selecciona una cita válida.')
+  }
+  if (!APPOINTMENT_STATUS_OPTIONS.some((option) => option.value === status)) {
+    throw new Error('Selecciona un estado válido para la cita.')
+  }
+  if (typeof note !== 'string' || note.trim().length === 0) {
+    throw new Error('Escribe una nota para cambiar el estado de la cita.')
+  }
+
+  await request('/api/appointment/edit-status', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      appointmentId,
+      status,
+      note: note.trim(),
+    }),
+  })
 }

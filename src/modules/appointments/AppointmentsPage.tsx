@@ -2,12 +2,24 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Badge, Button, Calendar, Panel, Stack } from 'rsuite'
 import { Plus } from '@rsuite/icons'
-import { listAppointments, type AppointmentView } from './appointmentApi'
+import {
+  listAppointments,
+  type AppointmentStatus,
+  type AppointmentView,
+} from './appointmentApi'
 import {
   formatAppointmentDate,
   getAppointmentDateFromState,
 } from './appointmentDate'
 import './appointments.css'
+
+const appointmentStatusClasses: Record<AppointmentStatus, string> = {
+  Creada: 'created',
+  Confirmada: 'confirmed',
+  Cancelada: 'cancelled',
+  'No presentado': 'no-show',
+  Atendida: 'attended',
+}
 
 export function AppointmentsPage() {
   const location = useLocation()
@@ -147,7 +159,6 @@ export function AppointmentsPage() {
               {appointmentsError}
             </div>
           )}
-
           {appointmentsLoading ? (
             <div className="services-message" role="status">
               Cargando citas...
@@ -172,14 +183,29 @@ export function AppointmentsPage() {
                     </p>
                   </div>
                   <span
-                    className={
-                      appointment.confirmed
-                        ? 'status confirmed'
-                        : 'status waiting'
-                    }
+                    className={`status ${appointmentStatusClasses[appointment.status]}`}
                   >
-                    {appointment.confirmed ? 'Confirmada' : 'En espera'}
+                    {appointment.status}
                   </span>
+                  <div className="appointment-actions">
+                    <Button
+                      appearance="subtle"
+                      size="sm"
+                      onClick={() =>
+                        void navigate(
+                          `/appoiment/admin/edit/${appointment.id}`,
+                          {
+                            state: {
+                              appointment,
+                              date: appointment.date,
+                            },
+                          },
+                        )
+                      }
+                    >
+                      Editar
+                    </Button>
+                  </div>
                 </article>
               ))}
             </div>
@@ -190,6 +216,7 @@ export function AppointmentsPage() {
           </Button>
         </Panel>
       </div>
+
     </div>
   )
 }

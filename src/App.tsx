@@ -33,7 +33,11 @@ import { ServiceDetailPage, ServicesPage } from './modules/services'
 function App() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const isAppointmentFormRoute = pathname === '/appoiment/admin/add'
+  const isAppointmentEditRoute = pathname.startsWith(
+    '/appoiment/admin/edit/',
+  )
+  const isAppointmentFormRoute =
+    pathname === '/appoiment/admin/add' || isAppointmentEditRoute
   const activeKey = pathname.startsWith('/services')
     ? 'services'
     : pathname.startsWith('/customers')
@@ -110,7 +114,9 @@ function App() {
           <div className="topbar-title">
             <span>
               {isAppointmentFormRoute
-                ? 'Nueva cita'
+                ? isAppointmentEditRoute
+                  ? 'Editar cita'
+                  : 'Nueva cita'
                 : activeKey === 'services'
                 ? 'Servicios'
                 : activeKey === 'patients'
@@ -121,7 +127,9 @@ function App() {
             </span>
             <small>
               {isAppointmentFormRoute
-                ? 'Agendar una cita'
+                ? isAppointmentEditRoute
+                  ? 'Editar una cita'
+                  : 'Agendar una cita'
                 : activeKey === 'services'
                 ? 'Administración de servicios'
                 : activeKey === 'patients'
@@ -159,6 +167,10 @@ function App() {
             <Route
               path="/appoiment/admin/add"
               element={<AppointmentFormPage />}
+            />
+            <Route
+              path="/appoiment/admin/edit/:appointmentId"
+              element={<AppointmentFormPage key={pathname} />}
             />
             <Route path="/customers" element={<CustomersPage />} />
             <Route path="/employees" element={<EmployeesPage />} />
