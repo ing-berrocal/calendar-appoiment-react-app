@@ -2,17 +2,30 @@
   min-width: 0;
 }
 
-.calendar-mock-notice {
-  margin: 8px 0 0;
-  color: #667085;
-  font-size: 13px;
-}
-
-.appointment-calendar-panel {
+.appointment-calendar-panel,
+.calendar-filter-panel {
   overflow: hidden;
   border: 1px solid #edf0f4;
   border-radius: 10px;
   background: #fff;
+}
+
+.calendar-filter-panel {
+  margin-bottom: 16px;
+}
+
+.calendar-filter-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  color: #667085;
+  font-size: 13px;
+}
+
+.calendar-filter-content {
+  padding: 0 18px 18px;
 }
 
 .calendar-toolbar,
@@ -39,6 +52,19 @@
   color: #344054;
   font-size: 16px;
   text-transform: capitalize;
+}
+
+.calendar-status-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #667085;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.calendar-status-filter .rs-picker {
+  width: 160px;
 }
 
 .calendar-empty {

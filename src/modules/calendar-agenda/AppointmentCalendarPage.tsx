@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Button, Modal } from 'rsuite'
+import { Button, Modal, SelectPicker } from 'rsuite'
 import { formatAppointmentDate, getAppointmentDateFromState, parseAppointmentDate } from '../appointments/appointmentDate'
-import { listCalendarAppointments } from './calendarMock'
+import { listCalendarAppointments } from './calendarApi'
 import { getCalendarDays, moveCalendarDate, type CalendarView } from './calendarDates'
-import type { AppointmentView } from '../appointments/appointmentApi'
+import {
+  APPOINTMENT_STATUS_OPTIONS,
+  isAppointmentStatus,
+  type AppointmentStatus,
+  type AppointmentView,
+} from '../appointments/appointmentApi'
 import './appointmentCalendar.css'
 
 const views: { value: CalendarView; label: string }[] = [
@@ -29,7 +34,7 @@ function AppointmentButton({ appointment, onSelect }: {
 }) {
   return (
     <button className="calendar-appointment" type="button" onClick={() => onSelect(appointment)}>
-      <strong>{appointment.timeFormatted} · {appointment.serviceName}</strong>
+      <strong>{appointment.timeFormatted || appointment.appointmentTime} · {appointment.serviceName}</strong>
       <span>{appointment.fullName}</span>
       <span>{appointment.status}</span>
     </button>
@@ -42,6 +47,8 @@ export function AppointmentCalendarPage() {
     () => getAppointmentDateFromState(location.state) ?? new Date(),
   )
   const [view, setView] = useState<CalendarView>('week')
+  const [statusFilter, setStatusFilter] = useState<AppointmentStatus | 'all'>('all')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [result, setResult] = useState<{
     key: string
     appointments: AppointmentView[]
@@ -52,21 +59,30 @@ export function AppointmentCalendarPage() {
   const days = useMemo(() => getCalendarDays(selectedDate, view), [selectedDate, view])
   const startKey = formatAppointmentDate(days[0])
   const endKey = formatAppointmentDate(days[days.length - 1])
-  const requestKey = `${startKey}:${endKey}:${attempt}`
+  const selectedDateKey = formatAppointmentDate(selectedDate)
+  const requestKey = `${startKey}:${endKey}:${selectedDateKey}:${attempt}`
   const currentResult = result?.key === requestKey ? result : null
   const loading = currentResult === null
   const error = currentResult?.error ?? ''
   const appointments = useMemo(() => currentResult?.appointments ?? [], [currentResult])
+  const filteredAppointments = useMemo(
+    () => statusFilter === 'all'
+      ? appointments
+      : appointments.filter((appointment) => appointment.status === statusFilter),
+    [appointments, statusFilter],
+  )
 
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
     void Promise.resolve().then(async () => {
       if (cancelled) return
       try {
         const start = parseAppointmentDate(startKey)
         const end = parseAppointmentDate(endKey)
-        if (!start || !end) throw new Error('Invalid calendar period')
-        const result = await listCalendarAppointments(start, end)
+        const selected = parseAppointmentDate(selectedDateKey)
+        if (!start || !end || !selected) throw new Error('Invalid calendar period')
+        const result = await listCalendarAppointments(start, end, selected, controller.signal)
         if (!cancelled) setResult({ key: requestKey, appointments: result, error: '' })
       } catch {
         if (!cancelled) setResult({
@@ -76,21 +92,24 @@ export function AppointmentCalendarPage() {
         })
       }
     })
-    return () => { cancelled = true }
-  }, [startKey, endKey, requestKey])
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [startKey, endKey, selectedDateKey, requestKey])
 
   const appointmentsByDate = useMemo(() => {
     const grouped = new Map<string, AppointmentView[]>()
-    for (const appointment of appointments) {
+    for (const appointment of filteredAppointments) {
       const group = grouped.get(appointment.date) ?? []
       group.push(appointment)
       grouped.set(appointment.date, group)
     }
     for (const group of grouped.values()) {
-      group.sort((a, b) => a.timeFormatted.localeCompare(b.timeFormatted) || a.id - b.id)
+      group.sort((a, b) => a.appointmentTime.localeCompare(b.appointmentTime) || a.id - b.id)
     }
     return grouped
-  }, [appointments])
+  }, [filteredAppointments])
 
   return (
     <div className="appointment-calendar-page">
@@ -98,9 +117,38 @@ export function AppointmentCalendarPage() {
         <div>
           <p className="eyebrow">Agenda</p>
           <h1>Calendario de citas</h1>
-          <p className="calendar-mock-notice">Datos de demostración</p>
         </div>
       </div>
+      <section className="calendar-filter-panel" aria-label="Filtros de citas">
+        <div className="calendar-filter-heading">
+          <Button
+            size="sm"
+            aria-expanded={filtersOpen}
+            aria-controls="calendar-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            {filtersOpen ? 'Ocultar filtros' : 'Mostrar filtros'}
+          </Button>
+          {statusFilter !== 'all' && <span>Estado: {statusFilter}</span>}
+        </div>
+        <div id="calendar-filters" className="calendar-filter-content" hidden={!filtersOpen}>
+          <label className="calendar-status-filter" htmlFor="calendar-status-filter">
+            Estado
+            <SelectPicker
+              id="calendar-status-filter"
+              size="sm"
+              searchable={false}
+              cleanable={false}
+              value={statusFilter}
+              data={[
+                { label: 'Todos', value: 'all' },
+                ...APPOINTMENT_STATUS_OPTIONS.map(({ label }) => ({ label, value: label })),
+              ]}
+              onChange={(value) => setStatusFilter(isAppointmentStatus(value) ? value : 'all')}
+            />
+          </label>
+        </div>
+      </section>
       <section className="appointment-calendar-panel" aria-label="Calendario de citas">
         <div className="calendar-toolbar">
           <div className="calendar-navigation">
@@ -126,7 +174,13 @@ export function AppointmentCalendarPage() {
           </div>
         ) : (
           <>
-            {appointments.length === 0 && <p className="calendar-empty" role="status">No hay citas para este período.</p>}
+            {filteredAppointments.length === 0 && (
+              <p className="calendar-empty" role="status">
+                {appointments.length === 0
+                  ? 'No hay citas para este período.'
+                  : 'No hay citas con este estado para este período.'}
+              </p>
+            )}
             <div className="calendar-scroll">
               {view === 'month' ? (
                 <div className="calendar-month">
@@ -147,7 +201,7 @@ export function AppointmentCalendarPage() {
                       <div className="calendar-hour-label">{String(hour).padStart(2, '0')}:00</div>
                       {days.map((day) => (
                         <div className="calendar-hour-cell" key={formatAppointmentDate(day)}>
-                          {(appointmentsByDate.get(formatAppointmentDate(day)) ?? []).filter((appointment) => Number(appointment.timeFormatted.slice(0, 2)) === hour).map((appointment) => <AppointmentButton key={appointment.id} appointment={appointment} onSelect={setSelectedAppointment} />)}
+                          {(appointmentsByDate.get(formatAppointmentDate(day)) ?? []).filter((appointment) => Number(appointment.appointmentTime.slice(0, 2)) === hour).map((appointment) => <AppointmentButton key={appointment.id} appointment={appointment} onSelect={setSelectedAppointment} />)}
                         </div>
                       ))}
                     </div>
