@@ -153,10 +153,14 @@ function formatQueryDate(date: Date): string {
   return `${year}-${month}-${day}`
 }
 
-export async function listAppointments(date: Date): Promise<AppointmentView[]> {
+export async function listAppointmentSchedule(
+  date: Date,
+  signal?: AbortSignal,
+): Promise<AppointmentView[]> {
   const queryDate = formatQueryDate(date)
   const response = await request(
     `/api/appointment/schedule?queryDate=${encodeURIComponent(queryDate)}`,
+    { signal },
   )
   const appointments: unknown = await response.json()
 
@@ -164,6 +168,12 @@ export async function listAppointments(date: Date): Promise<AppointmentView[]> {
     throw new Error('El servidor devolvió una lista de citas no válida.')
   }
 
+  return appointments
+}
+
+export async function listAppointments(date: Date): Promise<AppointmentView[]> {
+  const appointments = await listAppointmentSchedule(date)
+  const queryDate = formatQueryDate(date)
   return appointments.filter((appointment) => appointment.date === queryDate)
 }
 

@@ -1,0 +1,205 @@
+.appointment-calendar-page {
+  min-width: 0;
+}
+
+.appointment-calendar-panel,
+.calendar-filter-panel {
+  overflow: hidden;
+  border: 1px solid #edf0f4;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.calendar-filter-panel {
+  margin-bottom: 16px;
+}
+
+.calendar-filter-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  color: #667085;
+  font-size: 13px;
+}
+
+.calendar-filter-content {
+  padding: 0 18px 18px;
+}
+
+.calendar-toolbar,
+.calendar-navigation,
+.calendar-view-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.calendar-toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px;
+}
+
+.calendar-navigation {
+  flex-wrap: wrap;
+}
+
+.calendar-navigation h2 {
+  margin: 0 0 0 8px;
+  color: #344054;
+  font-size: 16px;
+  text-transform: capitalize;
+}
+
+.calendar-status-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #667085;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.calendar-status-filter .rs-picker {
+  width: 160px;
+}
+
+.calendar-empty {
+  margin: 0;
+  padding: 12px 18px;
+  color: #667085;
+}
+
+.calendar-scroll {
+  overflow-x: auto;
+  border-top: 1px solid #edf0f4;
+}
+
+.calendar-month,
+.calendar-timeline {
+  display: grid;
+  min-width: 840px;
+}
+
+.calendar-month {
+  grid-template-columns: repeat(7, minmax(120px, 1fr));
+}
+
+.calendar-timeline {
+  grid-template-columns: 58px repeat(7, minmax(112px, 1fr));
+}
+
+.calendar-timeline.is-day {
+  min-width: 300px;
+  grid-template-columns: 58px minmax(220px, 1fr);
+}
+
+.calendar-weekday,
+.calendar-day-header,
+.calendar-time-header {
+  padding: 12px 8px;
+  background: #fafbfc;
+  color: #667085;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.calendar-month-day,
+.calendar-hour-cell {
+  min-width: 0;
+  padding: 5px;
+  border-top: 1px solid #edf0f4;
+  border-right: 1px solid #edf0f4;
+}
+
+.calendar-month-day {
+  min-height: 120px;
+}
+
+.calendar-month-day.is-adjacent {
+  background: #f9fafb;
+}
+
+.calendar-date-button {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #344054;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.is-adjacent .calendar-date-button {
+  color: #98a2b3;
+}
+
+.calendar-date-button:hover {
+  background: #edf2ff;
+}
+
+.calendar-hour-row {
+  display: contents;
+}
+
+.calendar-hour-label {
+  padding: 8px 4px;
+  border-top: 1px solid #edf0f4;
+  color: #667085;
+  font-size: 12px;
+  text-align: center;
+}
+
+.calendar-hour-cell {
+  min-height: 42px;
+}
+
+.calendar-appointment {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 3px 0;
+  padding: 6px;
+  border: 0;
+  border-left: 3px solid #3157d5;
+  border-radius: 4px;
+  background: #edf2ff;
+  color: #344054;
+  cursor: pointer;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.calendar-appointment:hover {
+  background: #dce5ff;
+}
+
+.calendar-appointment:focus-visible,
+.calendar-date-button:focus-visible {
+  outline: 2px solid #3157d5;
+  outline-offset: 2px;
+}
+
+.calendar-detail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 20px;
+}
+
+.calendar-detail dt {
+  color: #667085;
+  font-weight: 600;
+}
+
+.calendar-detail dd {
+  margin: 0;
+  color: #344054;
+  overflow-wrap: anywhere;
+}

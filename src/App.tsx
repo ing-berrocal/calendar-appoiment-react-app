@@ -22,10 +22,8 @@ import {
 import 'rsuite/dist/rsuite.min.css'
 import './App.css'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import {
-  AppointmentFormPage,
-  AppointmentsPage,
-} from './modules/appointments'
+import { AppointmentFormPage, AppointmentsPage } from './modules/appointments'
+import { AppointmentCalendarPage } from './modules/calendar-agenda'
 import { CustomersPage } from './modules/customers'
 import { EmployeesPage } from './modules/employees'
 import { ServiceDetailPage, ServicesPage } from './modules/services'
@@ -38,7 +36,9 @@ function App() {
   )
   const isAppointmentFormRoute =
     pathname === '/appoiment/admin/add' || isAppointmentEditRoute
-  const activeKey = pathname.startsWith('/services')
+  const activeKey = pathname === '/calendar'
+    ? 'calendar'
+    : pathname.startsWith('/services')
     ? 'services'
     : pathname.startsWith('/customers')
       ? 'patients'
@@ -50,6 +50,7 @@ function App() {
     else if (key === 'patients') void navigate('/customers')
     else if (key === 'employees') void navigate('/employees')
     else if (key === 'agenda') void navigate('/')
+    else if (key === 'calendar') void navigate('/calendar')
   }
   const [expanded, setExpanded] = useState(true)
 
@@ -80,6 +81,9 @@ function App() {
               </Nav.Item>
               <Nav.Item eventKey="agenda" icon={<CalendarIcon />}>
                 Agenda
+              </Nav.Item>
+              <Nav.Item eventKey="calendar" icon={<CalendarIcon />}>
+                Calendario de citas
               </Nav.Item>
               <Nav.Item eventKey="patients" icon={<Peoples />}>
                 Clientes
@@ -117,6 +121,8 @@ function App() {
                 ? isAppointmentEditRoute
                   ? 'Editar cita'
                   : 'Nueva cita'
+                : activeKey === 'calendar'
+                  ? 'Calendario de citas'
                 : activeKey === 'services'
                 ? 'Servicios'
                 : activeKey === 'patients'
@@ -130,6 +136,8 @@ function App() {
                 ? isAppointmentEditRoute
                   ? 'Editar una cita'
                   : 'Agendar una cita'
+                : activeKey === 'calendar'
+                  ? 'Visualización de citas'
                 : activeKey === 'services'
                 ? 'Administración de servicios'
                 : activeKey === 'patients'
@@ -164,6 +172,7 @@ function App() {
 
         <Content className="page-content">
           <Routes>
+            <Route path="/calendar" element={<AppointmentCalendarPage />} />
             <Route
               path="/appoiment/admin/add"
               element={<AppointmentFormPage />}

@@ -211,7 +211,16 @@ export function AppointmentsPage() {
             </div>
           )}
 
-          <Button block appearance="ghost" className="view-all">
+          <Button
+            block
+            appearance="ghost"
+            className="view-all"
+            onClick={() =>
+              void navigate('/calendar', {
+                state: { date: formatAppointmentDate(selectedDate) },
+              })
+            }
+          >
             Ver todas las citas
           </Button>
         </Panel>
