@@ -1,11 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { AutoComplete, Button, DatePicker, Form, Panel, SelectPicker } from 'rsuite'
+import {
+  AutoComplete,
+  Button,
+  DatePicker,
+  Form,
+  Input,
+  Panel,
+  SelectPicker,
+} from 'rsuite'
 import esES from 'rsuite/esm/locales/es_ES'
 import {
+  APPOINTMENT_STATUS_OPTIONS,
   createAppointment,
+  getAppointmentStatusCode,
   listAvailableAppointmentTimes,
+  isAppointmentStatus,
   updateAppointment,
+  updateAppointmentStatus,
+  type AppointmentStatusCode,
   type AppointmentView,
 } from './appointmentApi'
 import {
@@ -48,6 +61,7 @@ type EditableAppointment = Pick<
   | 'customerId'
   | 'fullName'
   | 'serviceName'
+  | 'status'
 >
 
 function isEditableAppointment(value: unknown): value is EditableAppointment {
@@ -67,7 +81,8 @@ function isEditableAppointment(value: unknown): value is EditableAppointment {
     (appointment.customerId === null ||
       typeof appointment.customerId === 'number') &&
     typeof appointment.fullName === 'string' &&
-    typeof appointment.serviceName === 'string'
+    typeof appointment.serviceName === 'string' &&
+    isAppointmentStatus(appointment.status)
   )
 }
 
@@ -139,6 +154,15 @@ export function AppointmentFormPage() {
       : '',
   )
   const [saving, setSaving] = useState(false)
+  const [selectedStatus, setSelectedStatus] =
+    useState<AppointmentStatusCode | null>(() =>
+      editAppointment
+        ? getAppointmentStatusCode(editAppointment.status)
+        : null,
+    )
+  const [statusNote, setStatusNote] = useState('')
+  const [statusError, setStatusError] = useState('')
+  const [updatingStatus, setUpdatingStatus] = useState(false)
   const dateKey = getDateKey(form.date)
   const selectedServiceId = form.serviceId ?? resolvedEditServiceId
   const availabilityKey =
@@ -402,6 +426,34 @@ export function AppointmentFormPage() {
     })
   }
 
+  async function handleUpdateStatus() {
+    if (!editAppointment || selectedStatus === null) {
+      setStatusError('Selecciona un estado para la cita.')
+      return
+    }
+
+    const note = statusNote.trim()
+    if (!note) {
+      setStatusError('Escribe una nota para cambiar el estado de la cita.')
+      return
+    }
+
+    setUpdatingStatus(true)
+    setStatusError('')
+    try {
+      await updateAppointmentStatus(editAppointment.id, selectedStatus, note)
+      returnToAgenda(parseAppointmentDate(editAppointment.date))
+    } catch (error) {
+      setStatusError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar el estado de la cita. Intenta nuevamente.',
+      )
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
+
   async function handleSubmit() {
     if (!editAppointment && form.customerId === null) {
       setFormError('Selecciona un cliente.')
@@ -485,6 +537,73 @@ export function AppointmentFormPage() {
       )}
 
       <Panel bordered className="appointment-form-panel">
+        {editAppointment && (
+          <section className="appointment-status-form">
+            <div className="appointment-status-heading">
+              <h2>Estado de la cita</h2>
+              <span>Estado actual: {editAppointment.status}</span>
+            </div>
+            <p className="appointment-status-help">
+              La nota se registra junto con el cambio de estado.
+            </p>
+            <label className="appointment-field" htmlFor="appointment-status">
+              Estado nuevo
+              <SelectPicker
+                id="appointment-status"
+                block
+                cleanable={false}
+                searchable={false}
+                value={selectedStatus}
+                data={APPOINTMENT_STATUS_OPTIONS.map(({ label, value }) => ({
+                  label,
+                  value,
+                }))}
+                onChange={(value) => {
+                  const option = APPOINTMENT_STATUS_OPTIONS.find(
+                    (candidate) => candidate.value === value,
+                  )
+                  setSelectedStatus(option?.value ?? null)
+                }}
+              />
+            </label>
+            <label
+              className="appointment-field appointment-status-note"
+              htmlFor="appointment-status-note"
+            >
+              Nota <span aria-hidden="true">*</span>
+              <Input
+                as="textarea"
+                id="appointment-status-note"
+                rows={4}
+                required
+                value={statusNote}
+                disabled={updatingStatus}
+                placeholder="Escribe una nota sobre este cambio de estado"
+                onChange={(value) => setStatusNote(value)}
+              />
+            </label>
+            {statusError && (
+              <div className="services-error form-error" role="alert">
+                {statusError}
+              </div>
+            )}
+            <div className="appointment-form-actions">
+              <Button
+                appearance="primary"
+                loading={updatingStatus}
+                disabled={
+                  updatingStatus ||
+                  !statusNote.trim() ||
+                  selectedStatus ===
+                    getAppointmentStatusCode(editAppointment.status)
+                }
+                onClick={() => void handleUpdateStatus()}
+              >
+                Actualizar estado
+              </Button>
+            </div>
+          </section>
+        )}
         <Form
           className="appointment-form"
           formValue={{ ...form, serviceId: selectedServiceId }}
