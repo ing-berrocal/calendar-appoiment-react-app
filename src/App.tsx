@@ -12,6 +12,7 @@ import {
 import {
   Calendar as CalendarIcon,
   Dashboard,
+  Exit as ExitIcon,
   Gear,
   Notice,
   Peoples,
@@ -22,6 +23,7 @@ import {
 import 'rsuite/dist/rsuite.min.css'
 import './App.css'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from './auth/AuthContext'
 import { AppointmentFormPage, AppointmentsPage } from './modules/appointments'
 import { AppointmentCalendarPage } from './modules/calendar-agenda'
 import { CustomersPage } from './modules/customers'
@@ -29,6 +31,7 @@ import { EmployeesPage } from './modules/employees'
 import { ServiceDetailPage, ServicesPage } from './modules/services'
 
 function App() {
+  const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const isAppointmentEditRoute = pathname.startsWith(
@@ -161,12 +164,21 @@ function App() {
               <Notice />
             </button>
             <Avatar circle size="sm" className="user-avatar">
-              AG
+              {user?.initials}
             </Avatar>
             <div className="user-copy">
-              <strong>Ana García</strong>
-              <span>Recepción</span>
+              <strong>{user?.name}</strong>
+              {user?.email && <span>{user.email}</span>}
             </div>
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="Cerrar sesión"
+              title="Cerrar sesión"
+              onClick={logout}
+            >
+              <ExitIcon />
+            </button>
           </div>
         </Header>
 
