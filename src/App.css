@@ -533,8 +533,57 @@
   border-bottom: 0;
 }
 
+.service-instances-table .service-instance-actions {
+  text-align: right;
+}
+
 .service-detail-empty {
   min-height: 150px;
+}
+
+.service-assignment-modal .rs-modal-content {
+  border-radius: 12px;
+}
+
+.service-assignment-modal .rs-modal-title {
+  color: #344054;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.service-assignment-instance,
+.service-assignment-current {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 11px 12px;
+  border-radius: 7px;
+  background: #f8f9fb;
+  color: #667085;
+  font-size: 13px;
+}
+
+.service-assignment-instance strong,
+.service-assignment-current strong {
+  color: #344054;
+}
+
+.service-assignment-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 18px;
+  color: #475467;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.service-assignment-empty {
+  padding: 12px;
+  border-radius: 7px;
+  background: #f8f9fb;
+  color: #667085;
+  font-size: 13px;
 }
 
 .form-error {

@@ -221,7 +221,7 @@ export function AppointmentFormPage() {
         if (requestId === serviceRequestId.current) {
           const selectableInstances = nextInstances.filter(
             (instance) =>
-              instance.status ||
+              instance.status === 'ACTIVE' ||
               instance.serviceInstanceId === currentInstanceId,
           )
           setServiceInstances(selectableInstances)

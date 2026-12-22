@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
-import { Button } from 'rsuite'
+import { useEffect, useRef, useState } from 'react'
+import { Button, Checkbox, Form, Modal, SelectPicker } from 'rsuite'
 import { useNavigate, useParams } from 'react-router-dom'
+import { listEmployees, type Employee } from '../employees/employeeApi'
 import {
   listServiceInstances,
   listServices,
+  updateServiceInstanceEmployee,
   type Service,
   type ServiceInstance,
 } from './serviceApi'
@@ -18,6 +20,18 @@ function ServiceDetailPage() {
   const [instances, setInstances] = useState<ServiceInstance[]>([])
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState('')
+  const [refreshError, setRefreshError] = useState('')
+  const [selectedInstance, setSelectedInstance] =
+    useState<ServiceInstance | null>(null)
+  const [employees, setEmployees] = useState<Employee[]>([])
+  const [employeesLoading, setEmployeesLoading] = useState(false)
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<number | null>(
+    null,
+  )
+  const [instanceActive, setInstanceActive] = useState(false)
+  const [assignmentError, setAssignmentError] = useState('')
+  const [savingAssignment, setSavingAssignment] = useState(false)
+  const employeeRequestId = useRef(0)
 
   useEffect(() => {
     if (invalidServiceId) return
@@ -31,6 +45,7 @@ function ServiceDetailPage() {
           services.find((item) => item.serviceId === parsedServiceId) ?? null
         setService(selectedService)
         setInstances(serviceInstances)
+        setRefreshError('')
         setPageError(
           selectedService ? '' : 'El servicio solicitado no existe.',
         )
@@ -44,6 +59,105 @@ function ServiceDetailPage() {
       })
       .finally(() => setLoading(false))
   }, [invalidServiceId, parsedServiceId])
+
+  function closeAssignmentDialog() {
+    employeeRequestId.current += 1
+    setSelectedInstance(null)
+    setEmployeesLoading(false)
+  }
+
+  async function openAssignmentDialog(instance: ServiceInstance) {
+    const requestId = employeeRequestId.current + 1
+    employeeRequestId.current = requestId
+    setSelectedEmployeeId(instance.employeeId ?? null)
+    setInstanceActive(instance.status === 'ACTIVE')
+    setSelectedInstance(instance)
+    setEmployees([])
+    setAssignmentError('')
+    setEmployeesLoading(true)
+
+    try {
+      const employeeList = await listEmployees()
+      if (requestId === employeeRequestId.current) {
+        setEmployees(employeeList)
+        if (instance.employeeId == null && instance.employeeName?.trim()) {
+          const matchingEmployees = employeeList.filter(
+            (employee) =>
+              employee.fullName.trim() === instance.employeeName?.trim(),
+          )
+          if (matchingEmployees.length === 1) {
+            setSelectedEmployeeId(matchingEmployees[0].id)
+          }
+        }
+      }
+    } catch (error) {
+      if (requestId === employeeRequestId.current) {
+        setAssignmentError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudieron cargar los empleados.',
+        )
+      }
+    } finally {
+      if (requestId === employeeRequestId.current) {
+        setEmployeesLoading(false)
+      }
+    }
+  }
+
+  async function saveAssignment(employeeId: number | null) {
+    if (!selectedInstance) return
+
+    setSavingAssignment(true)
+    setAssignmentError('')
+
+    try {
+      await updateServiceInstanceEmployee(
+        selectedInstance.serviceInstanceId,
+        employeeId,
+        instanceActive ? 'ACTIVE' : 'INACTIVE',
+      )
+      closeAssignmentDialog()
+      try {
+        setInstances(await listServiceInstances(parsedServiceId))
+        setRefreshError('')
+      } catch (error) {
+        setRefreshError(
+          error instanceof Error
+            ? `La asignación se guardó, pero no se pudo actualizar la lista: ${error.message}`
+            : 'La asignación se guardó, pero no se pudo actualizar la lista.',
+        )
+      }
+    } catch (error) {
+      setAssignmentError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar la asignación del empleado.',
+      )
+    } finally {
+      setSavingAssignment(false)
+    }
+  }
+
+  function handleAssignmentSubmit(
+    formValue: Record<string, unknown> | null,
+  ) {
+    const employeeId = formValue?.employeeId
+    if (
+      typeof employeeId !== 'number' ||
+      !Number.isInteger(employeeId) ||
+      employeeId < 1
+    ) {
+      setAssignmentError('Selecciona un empleado.')
+      return
+    }
+    void saveAssignment(employeeId)
+  }
+
+  const currentEmployeeName = selectedInstance?.employeeName?.trim() ?? ''
+  const hasAssignedEmployee =
+    selectedInstance !== null &&
+    (selectedInstance.employeeId != null || currentEmployeeName.length > 0)
 
   return (
     <section className="service-detail-page">
@@ -76,6 +190,12 @@ function ServiceDetailPage() {
         </div>
       ) : (
         <>
+          {refreshError && (
+            <div className="services-error" role="alert">
+              {refreshError}
+            </div>
+          )}
+
           {service && (
             <div className="service-detail-grid">
               <div className="service-detail-card">
@@ -129,6 +249,7 @@ function ServiceDetailPage() {
                       <th>ID</th>
                       <th>Empleado asignado</th>
                       <th>Estado</th>
+                      <th aria-label="Acciones" />
                     </tr>
                   </thead>
                   <tbody>
@@ -136,16 +257,39 @@ function ServiceDetailPage() {
                       <tr key={instance.serviceInstanceId}>
                         <td>#{instance.serviceInstanceId}</td>
                         <td>
-                          {instance.employeeName?.trim() || 'Sin asignar'}
+                          {instance.employeeName?.trim() ||
+                            (instance.employeeId != null
+                              ? `Empleado #${instance.employeeId}`
+                              : 'Sin asignar')}
                         </td>
                         <td>
                           <span
                             className={`service-state ${
-                              instance.status ? 'is-active' : 'is-inactive'
+                              instance.status === 'ACTIVE'
+                                ? 'is-active'
+                                : instance.status === 'INACTIVE'
+                                  ? 'is-inactive'
+                                  : ''
                             }`}
                           >
-                            {instance.status ? 'Activo' : 'Inactivo'}
+                            {instance.status === 'ACTIVE'
+                              ? 'Activo'
+                              : instance.status === 'INACTIVE'
+                                ? 'Inactivo'
+                                : instance.status}
                           </span>
+                        </td>
+                        <td className="service-instance-actions">
+                          <Button
+                            appearance="subtle"
+                            size="sm"
+                            onClick={() => void openAssignmentDialog(instance)}
+                          >
+                            {instance.employeeId != null ||
+                            instance.employeeName?.trim()
+                              ? 'Cambiar'
+                              : 'Asignar'}
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -156,6 +300,127 @@ function ServiceDetailPage() {
           </div>
         </>
       )}
+
+      <Modal
+        open={selectedInstance !== null}
+        onClose={closeAssignmentDialog}
+        size="sm"
+        className="service-assignment-modal"
+      >
+        <Form
+          className="service-assignment-form"
+          formValue={{ employeeId: selectedEmployeeId }}
+          onChange={(formValue) => {
+            const value = formValue.employeeId
+            setSelectedEmployeeId(
+              typeof value === 'number' && Number.isInteger(value)
+                ? value
+                : null,
+            )
+          }}
+          onSubmit={handleAssignmentSubmit}
+        >
+          <Modal.Header>
+            <Modal.Title>
+              {hasAssignedEmployee ? 'Cambiar empleado' : 'Asignar empleado'}
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            {selectedInstance && (
+              <div className="service-assignment-instance">
+                <span>Instancia</span>
+                <strong>#{selectedInstance.serviceInstanceId}</strong>
+              </div>
+            )}
+
+            {hasAssignedEmployee && (
+              <div className="service-assignment-current">
+                <span>Empleado actual</span>
+                <strong>{currentEmployeeName || 'Empleado asignado'}</strong>
+              </div>
+            )}
+
+            {employeesLoading ? (
+              <div className="services-message" role="status">
+                Cargando empleados...
+              </div>
+            ) : employees.length === 0 && !assignmentError ? (
+              <div className="service-assignment-empty">
+                No hay empleados disponibles para asignar.
+              </div>
+            ) : (
+              <Form.Group
+                controlId="service-assignment-employee"
+                className="service-assignment-field"
+              >
+                <Form.Label>Empleado</Form.Label>
+                <Form.Control
+                  name="employeeId"
+                  accepter={SelectPicker}
+                  block
+                  searchable
+                  cleanable={false}
+                  data={employees.map((employee) => ({
+                    label: employee.fullName,
+                    value: employee.id,
+                  }))}
+                  placeholder="Selecciona un empleado"
+                  disabled={employeesLoading || employees.length === 0}
+                />
+              </Form.Group>
+            )}
+
+            <Form.Group>
+              <Checkbox
+                checked={instanceActive}
+                disabled={savingAssignment}
+                onChange={(_, checked) => setInstanceActive(checked)}
+              >
+                Instancia activa
+              </Checkbox>
+            </Form.Group>
+
+            {assignmentError && (
+              <div className="services-error form-error" role="alert">
+                {assignmentError}
+              </div>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              appearance="subtle"
+              type="button"
+              onClick={closeAssignmentDialog}
+              disabled={savingAssignment}
+            >
+              Cancelar
+            </Button>
+            {hasAssignedEmployee && (
+              <Button
+                appearance="ghost"
+                color="red"
+                type="button"
+                onClick={() => void saveAssignment(null)}
+                loading={savingAssignment}
+              >
+                Desasignar
+              </Button>
+            )}
+            <Button
+              appearance="primary"
+              type="submit"
+              loading={savingAssignment}
+              disabled={
+                employeesLoading ||
+                employees.length === 0 ||
+                selectedEmployeeId === null
+              }
+            >
+              {hasAssignedEmployee ? 'Guardar cambios' : 'Asignar empleado'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </section>
   )
 }
