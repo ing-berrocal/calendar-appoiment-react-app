@@ -10,8 +10,11 @@ export interface Service {
 export interface ServiceInstance {
   serviceInstanceId: number
   employeeName: string | null
-  status: boolean
+  employeeId?: number | null
+  status: string
 }
+
+export type ServiceInstanceState = 'ACTIVE' | 'INACTIVE'
 
 export type CreateServiceInput = Pick<
   Service,
@@ -165,7 +168,33 @@ export async function listServiceInstances(
       Number.isInteger(value.serviceInstanceId) &&
       (value.employeeName === null ||
         typeof value.employeeName === 'string') &&
-      typeof value.status === 'boolean'
+      (!('employeeId' in value) ||
+        value.employeeId === null ||
+        (typeof value.employeeId === 'number' &&
+          Number.isInteger(value.employeeId) &&
+          value.employeeId > 0)) &&
+      typeof value.status === 'string'
     )
   })
+}
+
+export async function updateServiceInstanceEmployee(
+  serviceInstanceId: number,
+  employeeId: number | null,
+  state: ServiceInstanceState,
+): Promise<void> {
+  if (!Number.isInteger(serviceInstanceId) || serviceInstanceId < 1) {
+    throw new Error('La instancia del servicio no es válida.')
+  }
+  if (
+    employeeId !== null &&
+    (!Number.isInteger(employeeId) || employeeId < 1)
+  ) {
+    throw new Error('El empleado seleccionado no es válido.')
+  }
+
+  await request(
+    `/api/service/instance/${encodeURIComponent(serviceInstanceId)}`,
+    jsonRequest('PUT', { employeeId, state }),
+  )
 }
