@@ -3,7 +3,9 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Badge, Button, Calendar, Panel, Stack } from 'rsuite'
 import { Plus } from '@rsuite/icons'
 import {
+  getAppointmentStatistics,
   listAppointments,
+  type AppointmentStatistics,
   type AppointmentStatus,
   type AppointmentView,
 } from './appointmentApi'
@@ -21,6 +23,11 @@ const appointmentStatusClasses: Record<AppointmentStatus, string> = {
   Atendida: 'attended',
 }
 
+type StatisticsState =
+  | { key: string; status: 'loading' }
+  | { key: string; status: 'error' }
+  | { key: string; status: 'success'; data: AppointmentStatistics }
+
 export function AppointmentsPage() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -31,6 +38,38 @@ export function AppointmentsPage() {
   const [appointments, setAppointments] = useState<AppointmentView[]>([])
   const [appointmentsLoading, setAppointmentsLoading] = useState(false)
   const [appointmentsError, setAppointmentsError] = useState('')
+  const [statisticsState, setStatisticsState] = useState<StatisticsState | null>(
+    null,
+  )
+  const selectedYear = selectedDate.getFullYear()
+  const selectedMonth = selectedDate.getMonth() + 1
+  const statisticsKey = `${selectedYear}-${selectedMonth}`
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const key = `${selectedYear}-${selectedMonth}`
+
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) {
+        return
+      }
+
+      setStatisticsState({ key, status: 'loading' })
+      return getAppointmentStatistics(selectedYear, selectedMonth, controller.signal)
+        .then((data) => {
+          if (!controller.signal.aborted) {
+            setStatisticsState({ key, status: 'success', data })
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setStatisticsState({ key, status: 'error' })
+          }
+        })
+    })
+
+    return () => controller.abort()
+  }, [selectedYear, selectedMonth])
 
   useEffect(() => {
     let cancelled = false
@@ -74,6 +113,12 @@ export function AppointmentsPage() {
     month: 'long',
     weekday: 'long',
   })
+  const selectedMonthLabel = selectedDate.toLocaleDateString('es-ES', {
+    month: 'long',
+    year: 'numeric',
+  })
+  const currentStatistics =
+    statisticsState?.key === statisticsKey ? statisticsState : null
 
   return (
     <div className="agenda-page">
@@ -98,21 +143,34 @@ export function AppointmentsPage() {
 
       <div className="stats-grid">
         <Panel bordered className="stat-card">
-          <span className="stat-label">Citas hoy</span>
-          <strong>8</strong>
-          <small className="positive">+2 desde ayer</small>
-        </Panel>
-        <Panel bordered className="stat-card">
           <span className="stat-label">Confirmadas</span>
-          <strong>6</strong>
-          <small>75% del total</small>
+          <strong>
+            {currentStatistics?.status === 'success'
+              ? currentStatistics.data.confirmed
+              : '—'}
+          </strong>
+          <small>{selectedMonthLabel}</small>
         </Panel>
         <Panel bordered className="stat-card">
           <span className="stat-label">Pendientes</span>
-          <strong>2</strong>
-          <small>Requieren confirmación</small>
+          <strong>
+            {currentStatistics?.status === 'success'
+              ? currentStatistics.data.pending
+              : '—'}
+          </strong>
+          <small>{selectedMonthLabel}</small>
         </Panel>
       </div>
+
+      {currentStatistics?.status === 'error' ? (
+        <div className="services-error agenda-error" role="alert">
+          No se pudieron cargar las estadísticas del mes.
+        </div>
+      ) : currentStatistics?.status !== 'success' ? (
+        <div className="services-message" role="status">
+          Cargando estadísticas...
+        </div>
+      ) : null}
 
       <div className="workspace-grid">
         <Panel bordered className="calendar-panel">
