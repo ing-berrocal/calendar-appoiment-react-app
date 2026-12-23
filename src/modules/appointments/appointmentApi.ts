@@ -30,6 +30,13 @@ export interface AppointmentView {
   timeFormatted: string
 }
 
+export interface AppointmentStatistics {
+  year: number
+  month: number
+  confirmed: number
+  pending: number
+}
+
 export interface CreateAppointmentInput {
   customerId: number
   serviceInstanceId: number
@@ -135,6 +142,30 @@ function isInstanceAvailability(value: unknown): value is InstanceAvailability {
   )
 }
 
+function isAppointmentStatistics(
+  value: unknown,
+): value is AppointmentStatistics {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  const statistics = value as Record<string, unknown>
+  return (
+    typeof statistics.year === 'number' &&
+    Number.isInteger(statistics.year) &&
+    typeof statistics.month === 'number' &&
+    Number.isInteger(statistics.month) &&
+    statistics.month >= 1 &&
+    statistics.month <= 12 &&
+    typeof statistics.confirmed === 'number' &&
+    Number.isSafeInteger(statistics.confirmed) &&
+    statistics.confirmed >= 0 &&
+    typeof statistics.pending === 'number' &&
+    Number.isSafeInteger(statistics.pending) &&
+    statistics.pending >= 0
+  )
+}
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await authFetch(`${API_BASE_URL}${path}`, init)
   if (!response.ok) {
@@ -152,6 +183,36 @@ function formatQueryDate(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
+}
+
+export async function getAppointmentStatistics(
+  year: number,
+  month: number,
+  signal?: AbortSignal,
+): Promise<AppointmentStatistics> {
+  const lastDate = new Date(0)
+  lastDate.setFullYear(year, month, 0)
+  const monthPrefix = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`
+  const params = new URLSearchParams({
+    startDate: `${monthPrefix}-01`,
+    endDate: `${monthPrefix}-${String(lastDate.getDate()).padStart(2, '0')}`,
+  })
+  const response = await request(`/api/statics/appoinment?${params}`, { signal })
+  const result: unknown = await response.json()
+
+  if (!Array.isArray(result) || !result.every(isAppointmentStatistics)) {
+    throw new Error('El servidor devolvió estadísticas de citas no válidas.')
+  }
+
+  if (result.length === 0) {
+    return { year, month, confirmed: 0, pending: 0 }
+  }
+
+  if (result.length !== 1 || result[0].year !== year || result[0].month !== month) {
+    throw new Error('El servidor devolvió estadísticas para otro período.')
+  }
+
+  return result[0]
 }
 
 export async function listAppointmentSchedule(
