@@ -18,6 +18,14 @@ const views: { value: CalendarView; label: string }[] = [
   { value: 'day', label: 'Día' },
 ]
 
+const appointmentStatusClasses: Record<AppointmentStatus, string> = {
+  Creada: 'created',
+  Confirmada: 'confirmed',
+  Cancelada: 'cancelled',
+  'No presentado': 'no-show',
+  Atendida: 'attended',
+}
+
 function formatDay(date: Date, options: Intl.DateTimeFormatOptions): string {
   return date.toLocaleDateString('es-ES', options)
 }
@@ -33,7 +41,11 @@ function AppointmentButton({ appointment, onSelect }: {
   onSelect: (appointment: AppointmentView) => void
 }) {
   return (
-    <button className="calendar-appointment" type="button" onClick={() => onSelect(appointment)}>
+    <button
+      className={`calendar-appointment calendar-status-${appointmentStatusClasses[appointment.status]}`}
+      type="button"
+      onClick={() => onSelect(appointment)}
+    >
       <strong>{appointment.timeFormatted || appointment.appointmentTime} · {appointment.serviceName}</strong>
       <span>{appointment.fullName}</span>
       <span>{appointment.status}</span>
@@ -43,6 +55,9 @@ function AppointmentButton({ appointment, onSelect }: {
 
 export function AppointmentCalendarPage() {
   const location = useLocation()
+  const systemDate = new Date()
+  const systemDateKey = formatAppointmentDate(systemDate)
+  const systemHour = systemDate.getHours()
   const [selectedDate, setSelectedDate] = useState(
     () => getAppointmentDateFromState(location.state) ?? new Date(),
   )
@@ -147,6 +162,16 @@ export function AppointmentCalendarPage() {
               onChange={(value) => setStatusFilter(isAppointmentStatus(value) ? value : 'all')}
             />
           </label>
+          <div className="calendar-status-legend" aria-label="Leyenda de estados">
+            {APPOINTMENT_STATUS_OPTIONS.map(({ label }) => (
+              <span
+                className={`calendar-status-legend-item calendar-status-${appointmentStatusClasses[label]}`}
+                key={label}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
       <section className="appointment-calendar-panel" aria-label="Calendario de citas">
@@ -186,7 +211,7 @@ export function AppointmentCalendarPage() {
                 <div className="calendar-month">
                   {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((day) => <div className="calendar-weekday" key={day}>{day}</div>)}
                   {days.map((day) => (
-                    <div className={`calendar-month-day${day.getMonth() !== selectedDate.getMonth() ? ' is-adjacent' : ''}`} key={formatAppointmentDate(day)}>
+                    <div className={`calendar-month-day${day.getMonth() !== selectedDate.getMonth() ? ' is-adjacent' : ''}${formatAppointmentDate(day) === systemDateKey ? ' is-today' : ''}`} key={formatAppointmentDate(day)}>
                       <button className="calendar-date-button" type="button" aria-label={`Ver ${formatDay(day, { day: 'numeric', month: 'long', year: 'numeric' })}`} onClick={() => { setSelectedDate(day); setView('day') }}>{day.getDate()}</button>
                       {(appointmentsByDate.get(formatAppointmentDate(day)) ?? []).map((appointment) => <AppointmentButton key={appointment.id} appointment={appointment} onSelect={setSelectedAppointment} />)}
                     </div>
@@ -195,12 +220,15 @@ export function AppointmentCalendarPage() {
               ) : (
                 <div className={`calendar-timeline ${view === 'day' ? 'is-day' : ''}`}>
                   <div className="calendar-time-header">Hora</div>
-                  {days.map((day) => <div className="calendar-day-header" key={formatAppointmentDate(day)}>{formatDay(day, { weekday: 'short', day: 'numeric', month: 'short' })}</div>)}
+                  {days.map((day) => <div className={`calendar-day-header${formatAppointmentDate(day) === systemDateKey ? ' is-today' : ''}`} key={formatAppointmentDate(day)}>{formatDay(day, { weekday: 'short', day: 'numeric', month: 'short' })}</div>)}
                   {Array.from({ length: 24 }, (_, hour) => (
                     <div className="calendar-hour-row" key={hour}>
                       <div className="calendar-hour-label">{String(hour).padStart(2, '0')}:00</div>
                       {days.map((day) => (
-                        <div className="calendar-hour-cell" key={formatAppointmentDate(day)}>
+                        <div
+                          className={`calendar-hour-cell${formatAppointmentDate(day) === systemDateKey ? ' is-today' : ''}${formatAppointmentDate(day) === systemDateKey && hour === systemHour ? ' is-current-hour' : ''}`}
+                          key={formatAppointmentDate(day)}
+                        >
                           {(appointmentsByDate.get(formatAppointmentDate(day)) ?? []).filter((appointment) => Number(appointment.appointmentTime.slice(0, 2)) === hour).map((appointment) => <AppointmentButton key={appointment.id} appointment={appointment} onSelect={setSelectedAppointment} />)}
                         </div>
                       ))}
@@ -221,7 +249,12 @@ export function AppointmentCalendarPage() {
               <dt>Hora</dt><dd>{selectedAppointment.timeFormatted}</dd>
               <dt>Cliente</dt><dd>{selectedAppointment.fullName}</dd>
               <dt>Servicio</dt><dd>{selectedAppointment.serviceName}</dd>
-              <dt>Estado</dt><dd>{selectedAppointment.status}</dd>
+              <dt>Estado</dt>
+              <dd>
+                <span className={`calendar-status-badge calendar-status-${appointmentStatusClasses[selectedAppointment.status]}`}>
+                  {selectedAppointment.status}
+                </span>
+              </dd>
               <dt>Correo</dt><dd>{selectedAppointment.email}</dd>
               <dt>Teléfono</dt><dd>{selectedAppointment.telephoneNumber}</dd>
             </dl>

@@ -67,6 +67,33 @@
   width: 160px;
 }
 
+.calendar-status-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.calendar-status-legend-item,
+.calendar-status-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.calendar-status-legend-item {
+  padding: 4px 8px;
+}
+
+.calendar-status-badge {
+  padding: 5px 9px;
+}
+
 .calendar-empty {
   margin: 0;
   padding: 12px 18px;
@@ -125,6 +152,11 @@
   background: #f9fafb;
 }
 
+.calendar-month-day.is-today {
+  background: #f4f6ff;
+  box-shadow: inset 0 0 0 2px #3157d5, inset 0 0 14px rgba(49, 87, 213, 0.14);
+}
+
 .calendar-date-button {
   padding: 4px 6px;
   border: 0;
@@ -159,6 +191,24 @@
   min-height: 42px;
 }
 
+.calendar-day-header.is-today,
+.calendar-hour-cell.is-today {
+  box-shadow: inset 2px 0 0 #3157d5, inset -2px 0 0 #3157d5;
+}
+
+.calendar-day-header.is-today {
+  background: #f4f6ff;
+}
+
+.calendar-hour-cell.is-current-hour {
+  background: #edf2ff;
+  box-shadow:
+    inset 2px 0 0 #3157d5,
+    inset -2px 0 0 #3157d5,
+    inset 0 0 0 2px #3157d5,
+    inset 0 0 14px rgba(49, 87, 213, 0.16);
+}
+
 .calendar-appointment {
   width: 100%;
   display: flex;
@@ -185,6 +235,86 @@
 .calendar-date-button:focus-visible {
   outline: 2px solid #3157d5;
   outline-offset: 2px;
+}
+
+.calendar-appointment.calendar-status-created,
+.calendar-status-legend-item.calendar-status-created,
+.calendar-status-badge.calendar-status-created {
+  border-color: #fedf99;
+  background: #fff4df;
+  color: #b7791f;
+}
+
+.calendar-appointment.calendar-status-confirmed,
+.calendar-status-legend-item.calendar-status-confirmed,
+.calendar-status-badge.calendar-status-confirmed {
+  border-color: #abefc6;
+  background: #eaf8f1;
+  color: #169b62;
+}
+
+.calendar-appointment.calendar-status-cancelled,
+.calendar-status-legend-item.calendar-status-cancelled,
+.calendar-status-badge.calendar-status-cancelled {
+  border-color: #fecdca;
+  background: #fff1f0;
+  color: #b42318;
+}
+
+.calendar-appointment.calendar-status-no-show,
+.calendar-status-legend-item.calendar-status-no-show,
+.calendar-status-badge.calendar-status-no-show {
+  border-color: #fedf99;
+  background: #fff4df;
+  color: #b54708;
+}
+
+.calendar-appointment.calendar-status-attended,
+.calendar-status-legend-item.calendar-status-attended,
+.calendar-status-badge.calendar-status-attended {
+  border-color: #b2ccff;
+  background: #edf2ff;
+  color: #3157d5;
+}
+
+.calendar-appointment.calendar-status-created {
+  border-left: 3px solid #b7791f;
+}
+
+.calendar-appointment.calendar-status-confirmed {
+  border-left: 3px solid #169b62;
+}
+
+.calendar-appointment.calendar-status-cancelled {
+  border-left: 3px solid #b42318;
+}
+
+.calendar-appointment.calendar-status-no-show {
+  border-left: 3px solid #b54708;
+}
+
+.calendar-appointment.calendar-status-attended {
+  border-left: 3px solid #3157d5;
+}
+
+.calendar-appointment.calendar-status-created:hover {
+  background: #ffe8bd;
+}
+
+.calendar-appointment.calendar-status-confirmed:hover {
+  background: #d4f3e3;
+}
+
+.calendar-appointment.calendar-status-cancelled:hover {
+  background: #ffe3e1;
+}
+
+.calendar-appointment.calendar-status-no-show:hover {
+  background: #ffe8bd;
+}
+
+.calendar-appointment.calendar-status-attended:hover {
+  background: #dce5ff;
 }
 
 .calendar-detail {
