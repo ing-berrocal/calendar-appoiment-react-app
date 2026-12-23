@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Input, Modal } from 'rsuite'
+import { Button, Input, Modal, Pagination } from 'rsuite'
 import { Plus } from '@rsuite/icons'
+import { PAGE_SIZE } from '../../constants'
 import {
   createCustomer,
   listCustomers,
@@ -33,6 +34,23 @@ function CustomersPage() {
   const [form, setForm] = useState<CustomerForm>(emptyForm)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+
+  const query = search.trim().toLocaleLowerCase()
+  const filteredCustomers = customers.filter((customer) =>
+    [customer.fullname, customer.telephone, customer.email].some((value) =>
+      value.toLocaleLowerCase().includes(query),
+    ),
+  )
+  const activePage = Math.min(
+    page,
+    Math.max(1, Math.ceil(filteredCustomers.length / PAGE_SIZE)),
+  )
+  const visibleCustomers = filteredCustomers.slice(
+    (activePage - 1) * PAGE_SIZE,
+    activePage * PAGE_SIZE,
+  )
 
   useEffect(() => {
     void listCustomers()
@@ -74,6 +92,7 @@ function CustomersPage() {
         : await createCustomer(form)
 
       setCustomers(nextCustomers)
+      setPage(1)
       setDialogOpen(false)
       setPageError('')
     } catch (error) {
@@ -115,6 +134,20 @@ function CustomersPage() {
       )}
 
       <div className="customers-table-panel">
+        {!loading && customers.length > 0 && (
+          <div className="customers-search">
+            <label htmlFor="customer-search">Buscar clientes</label>
+            <Input
+              id="customer-search"
+              value={search}
+              placeholder="Nombre, teléfono o correo electrónico"
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
+            />
+          </div>
+        )}
         {loading ? (
           <div className="services-message" role="status">
             Cargando clientes...
@@ -124,51 +157,75 @@ function CustomersPage() {
             <strong>Aún no hay clientes</strong>
             <span>Agrega un cliente para comenzar.</span>
           </div>
-        ) : (
-          <div className="customers-table-scroll">
-            <table className="customers-table">
-              <thead>
-                <tr>
-                  <th>Documento</th>
-                  <th>Nombres</th>
-                  <th>Teléfono</th>
-                  <th>Correo electrónico</th>
-                  <th>Estado</th>
-                  <th aria-label="Acciones" />
-                </tr>
-              </thead>
-              <tbody>
-                {customers.map((customer) => (
-                  <tr key={customer.id}>
-                    <td className="customer-document">
-                      {customer.documentNumber}
-                    </td>
-                    <td className="customer-name">{customer.fullname}</td>
-                    <td>{customer.telephone}</td>
-                    <td>{customer.email}</td>
-                    <td>
-                      <span
-                        className={`service-state ${
-                          customer.state ? 'is-active' : 'is-inactive'
-                        }`}
-                      >
-                        {customer.state ? 'Activo' : 'Inactivo'}
-                      </span>
-                    </td>
-                    <td className="customers-action">
-                      <Button
-                        appearance="subtle"
-                        size="sm"
-                        onClick={() => openEditDialog(customer)}
-                      >
-                        Editar
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        ) : filteredCustomers.length === 0 ? (
+          <div className="services-message" role="status">
+            <strong>No se encontraron clientes</strong>
+            <span>Prueba con otro término de búsqueda.</span>
           </div>
+        ) : (
+          <>
+            <div className="customers-table-scroll">
+              <table className="customers-table">
+                <thead>
+                  <tr>
+                    <th>Documento</th>
+                    <th>Nombres</th>
+                    <th>Teléfono</th>
+                    <th>Correo electrónico</th>
+                    <th>Estado</th>
+                    <th aria-label="Acciones" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleCustomers.map((customer) => (
+                    <tr key={customer.id}>
+                      <td className="customer-document">
+                        {customer.documentNumber}
+                      </td>
+                      <td className="customer-name">{customer.fullname}</td>
+                      <td>{customer.telephone}</td>
+                      <td>{customer.email}</td>
+                      <td>
+                        <span
+                          className={`service-state ${
+                            customer.state ? 'is-active' : 'is-inactive'
+                          }`}
+                        >
+                          {customer.state ? 'Activo' : 'Inactivo'}
+                        </span>
+                      </td>
+                      <td className="customers-action">
+                        <Button
+                          appearance="subtle"
+                          size="sm"
+                          onClick={() => openEditDialog(customer)}
+                        >
+                          Editar
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="customers-pagination">
+              <Pagination
+                activePage={activePage}
+                limit={PAGE_SIZE}
+                total={filteredCustomers.length}
+                onChangePage={setPage}
+                locale={{
+                  prev: 'Anterior',
+                  next: 'Siguiente',
+                  more: 'Más',
+                }}
+                prev
+                next
+                ellipsis
+                maxButtons={5}
+              />
+            </div>
+          </>
         )}
       </div>
 
