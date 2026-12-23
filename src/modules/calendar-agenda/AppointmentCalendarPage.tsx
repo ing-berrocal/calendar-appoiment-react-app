@@ -18,6 +18,14 @@ const views: { value: CalendarView; label: string }[] = [
   { value: 'day', label: 'Día' },
 ]
 
+const appointmentStatusClasses: Record<AppointmentStatus, string> = {
+  Creada: 'created',
+  Confirmada: 'confirmed',
+  Cancelada: 'cancelled',
+  'No presentado': 'no-show',
+  Atendida: 'attended',
+}
+
 function formatDay(date: Date, options: Intl.DateTimeFormatOptions): string {
   return date.toLocaleDateString('es-ES', options)
 }
@@ -33,7 +41,11 @@ function AppointmentButton({ appointment, onSelect }: {
   onSelect: (appointment: AppointmentView) => void
 }) {
   return (
-    <button className="calendar-appointment" type="button" onClick={() => onSelect(appointment)}>
+    <button
+      className={`calendar-appointment calendar-status-${appointmentStatusClasses[appointment.status]}`}
+      type="button"
+      onClick={() => onSelect(appointment)}
+    >
       <strong>{appointment.timeFormatted || appointment.appointmentTime} · {appointment.serviceName}</strong>
       <span>{appointment.fullName}</span>
       <span>{appointment.status}</span>
@@ -150,6 +162,16 @@ export function AppointmentCalendarPage() {
               onChange={(value) => setStatusFilter(isAppointmentStatus(value) ? value : 'all')}
             />
           </label>
+          <div className="calendar-status-legend" aria-label="Leyenda de estados">
+            {APPOINTMENT_STATUS_OPTIONS.map(({ label }) => (
+              <span
+                className={`calendar-status-legend-item calendar-status-${appointmentStatusClasses[label]}`}
+                key={label}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
       <section className="appointment-calendar-panel" aria-label="Calendario de citas">
@@ -227,7 +249,12 @@ export function AppointmentCalendarPage() {
               <dt>Hora</dt><dd>{selectedAppointment.timeFormatted}</dd>
               <dt>Cliente</dt><dd>{selectedAppointment.fullName}</dd>
               <dt>Servicio</dt><dd>{selectedAppointment.serviceName}</dd>
-              <dt>Estado</dt><dd>{selectedAppointment.status}</dd>
+              <dt>Estado</dt>
+              <dd>
+                <span className={`calendar-status-badge calendar-status-${appointmentStatusClasses[selectedAppointment.status]}`}>
+                  {selectedAppointment.status}
+                </span>
+              </dd>
               <dt>Correo</dt><dd>{selectedAppointment.email}</dd>
               <dt>Teléfono</dt><dd>{selectedAppointment.telephoneNumber}</dd>
             </dl>
