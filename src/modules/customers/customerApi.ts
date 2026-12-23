@@ -1,3 +1,5 @@
+import { authFetch } from '../../auth/authFetch'
+
 export interface Customer {
   id: number
   names: string[] | null
@@ -56,7 +58,7 @@ function isCustomer(value: unknown): value is Customer {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(`${API_BASE_URL}${path}`, init)
+  const response = await authFetch(`${API_BASE_URL}${path}`, init)
   if (!response.ok) {
     const detail = (await response.text()).trim()
     throw new Error(

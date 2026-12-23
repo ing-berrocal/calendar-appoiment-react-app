@@ -1,3 +1,5 @@
+import { authFetch } from '../../auth/authFetch'
+
 export interface Service {
   serviceId: number
   code: string | null
@@ -59,7 +61,7 @@ async function request(
   path: string,
   init?: RequestInit,
 ): Promise<Response> {
-  const response = await fetch(`${API_BASE_URL}${path}`, init)
+  const response = await authFetch(`${API_BASE_URL}${path}`, init)
   if (!response.ok) {
     const detail = (await response.text()).trim()
     throw new Error(
