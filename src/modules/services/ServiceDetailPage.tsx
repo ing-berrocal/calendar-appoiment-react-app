@@ -3,6 +3,8 @@ import { Button, Checkbox, Form, Modal, SelectPicker } from 'rsuite'
 import { useNavigate, useParams } from 'react-router-dom'
 import { listEmployees, type Employee } from '../employees/employeeApi'
 import {
+  createServiceInstance,
+  deleteServiceInstance,
   listServiceInstances,
   listServices,
   updateServiceInstanceEmployee,
@@ -19,6 +21,7 @@ function ServiceDetailPage() {
   const [service, setService] = useState<Service | null>(null)
   const [instances, setInstances] = useState<ServiceInstance[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadedServiceId, setLoadedServiceId] = useState<number | null>(null)
   const [pageError, setPageError] = useState('')
   const [refreshError, setRefreshError] = useState('')
   const [selectedInstance, setSelectedInstance] =
@@ -32,15 +35,34 @@ function ServiceDetailPage() {
   const [assignmentError, setAssignmentError] = useState('')
   const [savingAssignment, setSavingAssignment] = useState(false)
   const employeeRequestId = useRef(0)
+  const [createForService, setCreateForService] = useState<number | null>(null)
+  const [creatingForService, setCreatingForService] = useState<number | null>(null)
+  const [createEmployees, setCreateEmployees] = useState<Employee[]>([])
+  const [createEmployeesLoading, setCreateEmployeesLoading] = useState(false)
+  const [createEmployeeLoadFailed, setCreateEmployeeLoadFailed] = useState(false)
+  const [createEmployeeId, setCreateEmployeeId] = useState<number | null>(null)
+  const [createError, setCreateError] = useState('')
+  const createRequestId = useRef(0)
+  const createSavingRef = useRef(false)
+  const creating = creatingForService === parsedServiceId
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deletingForService, setDeletingForService] = useState<number | null>(null)
+  const [deleteError, setDeleteError] = useState('')
+  const deleteRequestId = useRef(0)
+  const deleteSavingRef = useRef(false)
+  const deleting = deletingForService === parsedServiceId
+  const instancesBusy = creating || deleting
 
   useEffect(() => {
     if (invalidServiceId) return
 
+    let cancelled = false
     Promise.all([
       listServices(),
       listServiceInstances(parsedServiceId),
     ])
       .then(([services, serviceInstances]) => {
+        if (cancelled) return
         const selectedService =
           services.find((item) => item.serviceId === parsedServiceId) ?? null
         setService(selectedService)
@@ -51,18 +73,143 @@ function ServiceDetailPage() {
         )
       })
       .catch((error: unknown) => {
+        if (cancelled) return
         setPageError(
           error instanceof Error
             ? error.message
             : 'No se pudieron cargar los detalles del servicio.',
         )
       })
-      .finally(() => setLoading(false))
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false)
+          setLoadedServiceId(parsedServiceId)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [invalidServiceId, parsedServiceId])
 
+  useEffect(() => {
+    return () => {
+      createRequestId.current += 1
+      createSavingRef.current = false
+      deleteRequestId.current += 1
+      deleteSavingRef.current = false
+      employeeRequestId.current += 1
+      setCreateForService(null)
+      setCreatingForService(null)
+      setSelectedInstance(null)
+      setConfirmDelete(false)
+      setDeletingForService(null)
+    }
+  }, [parsedServiceId])
+
+  function closeCreateDialog() {
+    if (createSavingRef.current) return
+    createRequestId.current += 1
+    setCreateForService(null)
+    setCreateEmployeesLoading(false)
+  }
+
+  async function openCreateDialog() {
+    if (!service?.state || service.serviceId !== parsedServiceId || instancesBusy) {
+      return
+    }
+
+    const requestId = ++createRequestId.current
+    setCreateForService(parsedServiceId)
+    setCreateEmployees([])
+    setCreateEmployeeId(null)
+    setCreateError('')
+    setCreateEmployeeLoadFailed(false)
+    setCreateEmployeesLoading(true)
+    try {
+      const employeeList = await listEmployees()
+      if (requestId === createRequestId.current) {
+        setCreateEmployees(employeeList)
+      }
+    } catch (error) {
+      if (requestId === createRequestId.current) {
+        setCreateEmployeeLoadFailed(true)
+        setCreateError(
+          error instanceof Error
+            ? error.message
+            : 'No se pudieron cargar los empleados.',
+        )
+      }
+    } finally {
+      if (requestId === createRequestId.current) {
+        setCreateEmployeesLoading(false)
+      }
+    }
+  }
+
+  async function handleCreateSubmit() {
+    if (createSavingRef.current || createForService !== parsedServiceId) return
+    if (
+      createEmployeeId === null ||
+      !Number.isInteger(createEmployeeId) ||
+      createEmployeeId < 1 ||
+      !createEmployees.some((employee) => employee.id === createEmployeeId)
+    ) {
+      setCreateError('Selecciona un empleado.')
+      return
+    }
+    if (!service?.state || service.serviceId !== parsedServiceId) {
+      setCreateError('Solo se pueden agregar instancias a servicios activos.')
+      return
+    }
+
+    const requestId = createRequestId.current
+    createSavingRef.current = true
+    setCreatingForService(parsedServiceId)
+    setCreateError('')
+    try {
+      await createServiceInstance(parsedServiceId, createEmployeeId)
+      if (requestId !== createRequestId.current) return
+
+      setCreateForService(null)
+      const [instancesResult, servicesResult] = await Promise.allSettled([
+        listServiceInstances(parsedServiceId),
+        listServices(),
+      ])
+      if (requestId !== createRequestId.current) return
+
+      if (instancesResult.status === 'fulfilled') {
+        setInstances(instancesResult.value)
+      }
+      const updatedService =
+        servicesResult.status === 'fulfilled'
+          ? servicesResult.value.find((item) => item.serviceId === parsedServiceId)
+          : undefined
+      if (updatedService) setService(updatedService)
+      setRefreshError(
+        instancesResult.status === 'rejected' || !updatedService
+          ? 'La instancia se creó, pero no se pudieron actualizar todos los datos del servicio.'
+          : '',
+      )
+    } catch (error) {
+      if (requestId === createRequestId.current) {
+        setCreateError(
+          error instanceof Error ? error.message : 'No se pudo crear la instancia.',
+        )
+      }
+    } finally {
+      if (requestId === createRequestId.current) {
+        createSavingRef.current = false
+        setCreatingForService(null)
+      }
+    }
+  }
+
   function closeAssignmentDialog() {
+    if (deleteSavingRef.current) return
     employeeRequestId.current += 1
     setSelectedInstance(null)
+    setConfirmDelete(false)
     setEmployeesLoading(false)
   }
 
@@ -72,6 +219,8 @@ function ServiceDetailPage() {
     setSelectedEmployeeId(instance.employeeId ?? null)
     setInstanceActive(instance.status === 'ACTIVE')
     setSelectedInstance(instance)
+    setConfirmDelete(false)
+    setDeleteError('')
     setEmployees([])
     setAssignmentError('')
     setEmployeesLoading(true)
@@ -139,6 +288,53 @@ function ServiceDetailPage() {
     }
   }
 
+  async function handleDeleteInstance() {
+    if (!selectedInstance || deleteSavingRef.current) return
+
+    const requestId = ++deleteRequestId.current
+    deleteSavingRef.current = true
+    setDeletingForService(parsedServiceId)
+    setDeleteError('')
+    try {
+      await deleteServiceInstance(selectedInstance.serviceInstanceId)
+      if (requestId !== deleteRequestId.current) return
+
+      employeeRequestId.current += 1
+      setSelectedInstance(null)
+      setConfirmDelete(false)
+      const [instancesResult, servicesResult] = await Promise.allSettled([
+        listServiceInstances(parsedServiceId),
+        listServices(),
+      ])
+      if (requestId !== deleteRequestId.current) return
+
+      if (instancesResult.status === 'fulfilled') {
+        setInstances(instancesResult.value)
+      }
+      const updatedService =
+        servicesResult.status === 'fulfilled'
+          ? servicesResult.value.find((item) => item.serviceId === parsedServiceId)
+          : undefined
+      if (updatedService) setService(updatedService)
+      setRefreshError(
+        instancesResult.status === 'rejected' || !updatedService
+          ? 'La instancia se eliminó, pero no se pudieron actualizar todos los datos del servicio.'
+          : '',
+      )
+    } catch (error) {
+      if (requestId === deleteRequestId.current) {
+        setDeleteError(
+          error instanceof Error ? error.message : 'No se pudo eliminar la instancia.',
+        )
+      }
+    } finally {
+      if (requestId === deleteRequestId.current) {
+        deleteSavingRef.current = false
+        setDeletingForService(null)
+      }
+    }
+  }
+
   function handleAssignmentSubmit(
     formValue: Record<string, unknown> | null,
   ) {
@@ -172,7 +368,11 @@ function ServiceDetailPage() {
             Volver a servicios
           </Button>
           <p className="eyebrow">Administración</p>
-          <h1>{service?.title ?? 'Detalle del servicio'}</h1>
+          <h1>
+            {service?.serviceId === parsedServiceId
+              ? service.title
+              : 'Detalle del servicio'}
+          </h1>
         </div>
       </div>
 
@@ -180,7 +380,7 @@ function ServiceDetailPage() {
         <div className="services-error" role="alert">
           El servicio solicitado no existe.
         </div>
-      ) : loading ? (
+      ) : loading || loadedServiceId !== parsedServiceId ? (
         <div className="services-message service-detail-message" role="status">
           Cargando detalles del servicio...
         </div>
@@ -231,9 +431,19 @@ function ServiceDetailPage() {
                 <h2>Instancias</h2>
                 <p>Instancias disponibles para este servicio.</p>
               </div>
-              <span className="service-instances-count">
-                {instances.length}
-              </span>
+              <div className="service-instances-actions">
+                <span className="service-instances-count">
+                  {instances.length}
+                </span>
+                <Button
+                  appearance="primary"
+                  size="sm"
+                  onClick={() => void openCreateDialog()}
+                  disabled={!service?.state || service.serviceId !== parsedServiceId || instancesBusy}
+                >
+                  Agregar instancia
+                </Button>
+              </div>
             </div>
 
             {instances.length === 0 ? (
@@ -283,6 +493,7 @@ function ServiceDetailPage() {
                           <Button
                             appearance="subtle"
                             size="sm"
+                            disabled={instancesBusy}
                             onClick={() => void openAssignmentDialog(instance)}
                           >
                             {instance.employeeId != null ||
@@ -302,7 +513,96 @@ function ServiceDetailPage() {
       )}
 
       <Modal
-        open={selectedInstance !== null}
+        open={createForService === parsedServiceId}
+        onClose={closeCreateDialog}
+        backdrop={creating ? 'static' : true}
+        keyboard={!creating}
+        size="sm"
+        className="service-assignment-modal"
+      >
+        <Form
+          className="service-assignment-form"
+          formValue={{ employeeId: createEmployeeId }}
+          onChange={(formValue) => {
+            const value = formValue.employeeId
+            setCreateEmployeeId(
+              typeof value === 'number' && Number.isInteger(value) ? value : null,
+            )
+            setCreateError('')
+          }}
+          onSubmit={() => void handleCreateSubmit()}
+        >
+          <Modal.Header closeButton={!creating}>
+            <Modal.Title>Agregar instancia</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            {createEmployeesLoading ? (
+              <div className="services-message" role="status">
+                Cargando empleados...
+              </div>
+            ) : createEmployeeLoadFailed ? (
+              <Button size="sm" onClick={() => void openCreateDialog()}>
+                Reintentar carga de empleados
+              </Button>
+            ) : createEmployees.length === 0 ? (
+              <div className="service-assignment-empty">
+                No hay empleados disponibles para asignar.
+              </div>
+            ) : (
+              <Form.Group
+                controlId="service-create-instance-employee"
+                className="service-assignment-field"
+              >
+                <Form.Label>Empleado</Form.Label>
+                <Form.Control
+                  name="employeeId"
+                  accepter={SelectPicker}
+                  block
+                  searchable
+                  cleanable={false}
+                  data={createEmployees.map((employee) => ({
+                    label: employee.fullName,
+                    value: employee.id,
+                  }))}
+                  placeholder="Selecciona un empleado"
+                  disabled={creating}
+                />
+              </Form.Group>
+            )}
+            {createError && (
+              <div className="services-error form-error" role="alert">
+                {createError}
+              </div>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              appearance="subtle"
+              type="button"
+              onClick={closeCreateDialog}
+              disabled={creating}
+            >
+              Cancelar
+            </Button>
+            <Button
+              appearance="primary"
+              type="submit"
+              loading={creating}
+              disabled={
+                creating ||
+                createEmployeesLoading ||
+                createEmployeeLoadFailed ||
+                createEmployeeId === null
+              }
+            >
+              Crear instancia
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={selectedInstance !== null && !confirmDelete}
         onClose={closeAssignmentDialog}
         size="sm"
         className="service-assignment-modal"
@@ -395,17 +695,18 @@ function ServiceDetailPage() {
             >
               Cancelar
             </Button>
-            {hasAssignedEmployee && (
-              <Button
-                appearance="ghost"
-                color="red"
-                type="button"
-                onClick={() => void saveAssignment(null)}
-                loading={savingAssignment}
-              >
-                Desasignar
-              </Button>
-            )}
+            <Button
+              appearance="ghost"
+              color="red"
+              type="button"
+              onClick={() => {
+                setDeleteError('')
+                setConfirmDelete(true)
+              }}
+              disabled={savingAssignment}
+            >
+              Eliminar instancia
+            </Button>
             <Button
               appearance="primary"
               type="submit"
@@ -420,6 +721,49 @@ function ServiceDetailPage() {
             </Button>
           </Modal.Footer>
         </Form>
+      </Modal>
+
+      <Modal
+        open={selectedInstance !== null && confirmDelete}
+        onClose={() => {
+          if (!deleteSavingRef.current) setConfirmDelete(false)
+        }}
+        backdrop={deleting ? 'static' : true}
+        keyboard={!deleting}
+        size="xs"
+      >
+        <Modal.Header closeButton={!deleting}>
+          <Modal.Title>Eliminar instancia</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p>
+            ¿Eliminar la instancia #{selectedInstance?.serviceInstanceId}?
+            Esta acción no se puede deshacer.
+          </p>
+          {deleteError && (
+            <div className="services-error form-error" role="alert">
+              {deleteError}
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            appearance="subtle"
+            onClick={() => setConfirmDelete(false)}
+            disabled={deleting}
+          >
+            Cancelar
+          </Button>
+          <Button
+            appearance="primary"
+            color="red"
+            onClick={() => void handleDeleteInstance()}
+            loading={deleting}
+            disabled={deleting}
+          >
+            Eliminar
+          </Button>
+        </Modal.Footer>
       </Modal>
     </section>
   )
