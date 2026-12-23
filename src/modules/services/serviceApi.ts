@@ -159,24 +159,34 @@ export async function listServiceInstances(
     throw new Error('El servidor devolvió instancias de servicio no válidas.')
   }
 
-  return instances.filter((instance): instance is ServiceInstance => {
+  return instances.flatMap((instance): ServiceInstance[] => {
     if (typeof instance !== 'object' || instance === null) {
-      return false
+      return []
     }
 
     const value = instance as Record<string, unknown>
-    return (
+    const employeeId = value.employeeId ?? value.employee_id
+    if (
       typeof value.serviceInstanceId === 'number' &&
       Number.isInteger(value.serviceInstanceId) &&
       (value.employeeName === null ||
         typeof value.employeeName === 'string') &&
-      (!('employeeId' in value) ||
-        value.employeeId === null ||
-        (typeof value.employeeId === 'number' &&
-          Number.isInteger(value.employeeId) &&
-          value.employeeId > 0)) &&
+      (employeeId === undefined ||
+        employeeId === null ||
+        (typeof employeeId === 'number' &&
+          Number.isInteger(employeeId) &&
+          employeeId > 0)) &&
       typeof value.status === 'string'
-    )
+    ) {
+      return [{
+        serviceInstanceId: value.serviceInstanceId,
+        employeeName: value.employeeName,
+        ...(employeeId === undefined ? {} : { employeeId }),
+        status: value.status,
+      }]
+    }
+
+    return []
   })
 }
 

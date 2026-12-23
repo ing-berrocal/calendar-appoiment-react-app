@@ -43,13 +43,17 @@ export interface AppointmentStatistics {
 
 export interface CreateAppointmentInput {
   customerId: number
-  serviceInstanceId: number
+  serviceId: number
+  employeeId: number
   date: string
   appointmentTime: string
 }
 
-export type UpdateAppointmentInput = Omit<CreateAppointmentInput, 'customerId'> & {
+export interface UpdateAppointmentInput {
   customerId?: number
+  serviceInstanceId: number
+  date: string
+  appointmentTime: string
 }
 
 interface AvailableTime {
@@ -294,10 +298,13 @@ export async function createAppointment(
     throw new Error('Selecciona un cliente.')
   }
   if (
-    !Number.isInteger(input.serviceInstanceId) ||
-    input.serviceInstanceId < 1
+    !Number.isInteger(input.serviceId) ||
+    input.serviceId < 1
   ) {
     throw new Error('Selecciona un servicio.')
+  }
+  if (!Number.isInteger(input.employeeId) || input.employeeId < 1) {
+    throw new Error('Selecciona una instancia con un empleado asignado.')
   }
   const date = parseAppointmentDate(input.date)
   if (!date) {
@@ -315,7 +322,8 @@ export async function createAppointment(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       customerId: input.customerId,
-      serviceInstanceId: input.serviceInstanceId,
+      serviceId: input.serviceId,
+      employeeId: input.employeeId,
       requestDate: input.date,
       requestTime: input.appointmentTime,
     }),

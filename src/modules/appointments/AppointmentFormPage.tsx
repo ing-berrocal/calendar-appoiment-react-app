@@ -134,6 +134,7 @@ export function AppointmentFormPage() {
   const [serviceLoadAttempt, setServiceLoadAttempt] = useState(0)
   const [serviceInstances, setServiceInstances] = useState<ServiceInstance[]>([])
   const [serviceInstancesLoading, setServiceInstancesLoading] = useState(false)
+  const [instancesServiceId, setInstancesServiceId] = useState<number | null>(null)
   const serviceRequestId = useRef(0)
   const [availability, setAvailability] = useState<AvailabilityResult | null>(null)
   const [availabilityAttempt, setAvailabilityAttempt] = useState(0)
@@ -175,6 +176,12 @@ export function AppointmentFormPage() {
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const dateKey = getDateKey(form.date)
   const selectedServiceId = form.serviceId ?? resolvedEditServiceId
+  const selectedInstance =
+    instancesServiceId === selectedServiceId && !serviceInstancesLoading
+      ? serviceInstances.find(
+          (instance) => instance.serviceInstanceId === form.serviceInstanceId,
+        )
+      : undefined
   const availabilityKey =
     selectedServiceId !== null &&
     form.serviceInstanceId !== null &&
@@ -218,6 +225,7 @@ export function AppointmentFormPage() {
     async (serviceId: number | null, currentInstanceId: number | null = null) => {
       const requestId = ++serviceRequestId.current
       setServiceInstances([])
+      setInstancesServiceId(null)
       setFormError('')
 
       if (serviceId === null) {
@@ -235,6 +243,7 @@ export function AppointmentFormPage() {
               instance.serviceInstanceId === currentInstanceId,
           )
           setServiceInstances(selectableInstances)
+          setInstancesServiceId(serviceId)
           if (
             currentInstanceId !== null &&
             !selectableInstances.some(
@@ -473,6 +482,17 @@ export function AppointmentFormPage() {
       setFormError('Selecciona una instancia del servicio.')
       return
     }
+    if (
+      !editAppointment &&
+      (selectedServiceId === null || !selectedInstance)
+    ) {
+      setFormError('Selecciona una instancia disponible para el servicio.')
+      return
+    }
+    if (!editAppointment && selectedInstance?.employeeId == null) {
+      setFormError('La instancia seleccionada no tiene un empleado asignado.')
+      return
+    }
     if (!form.date || Number.isNaN(form.date.getTime())) {
       setFormError('Selecciona una fecha válida.')
       return
@@ -506,8 +526,18 @@ export function AppointmentFormPage() {
             ? { customerId: editAppointment.customerId }
             : {}),
         })
-      } else if (form.customerId !== null) {
-        await createAppointment({ ...input, customerId: form.customerId })
+      } else if (
+        form.customerId !== null &&
+        selectedServiceId !== null &&
+        selectedInstance?.employeeId != null
+      ) {
+        await createAppointment({
+          customerId: form.customerId,
+          serviceId: selectedServiceId,
+          employeeId: selectedInstance.employeeId,
+          date: input.date,
+          appointmentTime: input.appointmentTime,
+        })
       } else {
         setFormError('Selecciona un cliente.')
         return
@@ -725,6 +755,14 @@ export function AppointmentFormPage() {
                 value: instance.serviceInstanceId,
               }))}
             />
+            {!isEditMode &&
+              form.serviceInstanceId !== null &&
+              selectedInstance &&
+              selectedInstance.employeeId == null && (
+                <Form.Text>
+                  La instancia seleccionada no tiene un empleado asignado.
+                </Form.Text>
+              )}
           </Form.Group>
 
           <div className="appointment-field-row">
@@ -822,6 +860,7 @@ export function AppointmentFormPage() {
                 servicesLoading ||
                 Boolean(servicesError) ||
                 serviceInstancesLoading ||
+                (!isEditMode && selectedInstance?.employeeId == null) ||
                 !currentAvailability ||
                 Boolean(currentAvailability.error) ||
                 !currentAvailability.times.includes(form.appointmentTime)
