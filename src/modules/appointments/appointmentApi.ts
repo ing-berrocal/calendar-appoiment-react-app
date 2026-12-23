@@ -18,7 +18,10 @@ export interface AppointmentView {
   id: number
   date: string
   appointmentTime: string
-  serviceInstanceId: number
+  appointmentTimeEnd?: string | null
+  serviceId: number | null
+  employeeId: number | null
+  serviceInstanceId?: number
   customerId: number | null
   fullName: string
   email: string
@@ -28,6 +31,7 @@ export interface AppointmentView {
   status: AppointmentStatus
   time: number
   timeFormatted: string
+  endTimeFormatted?: string | null
 }
 
 export interface AppointmentStatistics {
@@ -75,7 +79,15 @@ function isAppointmentView(value: unknown): value is AppointmentView {
     Number.isInteger(appointment.id) &&
     typeof appointment.date === 'string' &&
     typeof appointment.appointmentTime === 'string' &&
-    typeof appointment.serviceInstanceId === 'number' &&
+    (appointment.appointmentTimeEnd === undefined ||
+      appointment.appointmentTimeEnd === null ||
+      typeof appointment.appointmentTimeEnd === 'string') &&
+    (appointment.serviceId === null ||
+      typeof appointment.serviceId === 'number') &&
+    (appointment.employeeId === null ||
+      typeof appointment.employeeId === 'number') &&
+    (appointment.serviceInstanceId === undefined ||
+      typeof appointment.serviceInstanceId === 'number') &&
     (appointment.customerId === null ||
       typeof appointment.customerId === 'number') &&
     typeof appointment.fullName === 'string' &&
@@ -85,7 +97,10 @@ function isAppointmentView(value: unknown): value is AppointmentView {
     typeof appointment.confirmed === 'boolean' &&
     isAppointmentStatus(appointment.status) &&
     typeof appointment.time === 'number' &&
-    typeof appointment.timeFormatted === 'string'
+    typeof appointment.timeFormatted === 'string' &&
+    (appointment.endTimeFormatted === undefined ||
+      appointment.endTimeFormatted === null ||
+      typeof appointment.endTimeFormatted === 'string')
   )
 }
 

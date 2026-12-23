@@ -57,12 +57,11 @@ type EditableAppointment = Pick<
   | 'date'
   | 'appointmentTime'
   | 'timeFormatted'
-  | 'serviceInstanceId'
   | 'customerId'
   | 'fullName'
   | 'serviceName'
   | 'status'
->
+> & { serviceInstanceId: number }
 
 function isEditableAppointment(value: unknown): value is EditableAppointment {
   if (typeof value !== 'object' || value === null) {
@@ -117,6 +116,15 @@ export function AppointmentFormPage() {
   const { appointmentId: routeAppointmentId } = useParams()
   const isEditMode = routeAppointmentId !== undefined
   const editAppointment = getEditAppointment(location.state, routeAppointmentId)
+  const stateAppointment =
+    typeof location.state === 'object' && location.state !== null
+      ? (location.state as Record<string, unknown>).appointment
+      : null
+  const missingServiceInstance =
+    typeof stateAppointment === 'object' &&
+    stateAppointment !== null &&
+    (stateAppointment as Record<string, unknown>).id === Number(routeAppointmentId) &&
+    typeof (stateAppointment as Record<string, unknown>).serviceInstanceId !== 'number'
   const [customers, setCustomers] = useState<Customer[]>([])
   const [customersLoading, setCustomersLoading] = useState(!isEditMode)
   const [customersError, setCustomersError] = useState('')
@@ -150,7 +158,9 @@ export function AppointmentFormPage() {
   })
   const [formError, setFormError] = useState(
     isEditMode && !editAppointment
-      ? 'No se encontró la cita. Vuelve a la agenda y selecciónala nuevamente.'
+      ? missingServiceInstance
+        ? 'No se puede editar la cita: la API debe proporcionar su instancia de servicio.'
+        : 'No se encontró la cita. Vuelve a la agenda y selecciónala nuevamente.'
       : '',
   )
   const [saving, setSaving] = useState(false)
