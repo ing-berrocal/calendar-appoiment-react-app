@@ -1,3 +1,4 @@
+import { authFetch } from '../../auth/authFetch'
 import { isPastAppointmentDate, parseAppointmentDate } from './appointmentDate'
 
 export const APPOINTMENT_STATUS_OPTIONS = [
@@ -135,7 +136,7 @@ function isInstanceAvailability(value: unknown): value is InstanceAvailability {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(`${API_BASE_URL}${path}`, init)
+  const response = await authFetch(`${API_BASE_URL}${path}`, init)
   if (!response.ok) {
     const detail = (await response.text()).trim()
     throw new Error(
