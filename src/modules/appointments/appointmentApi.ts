@@ -41,6 +41,11 @@ export interface AppointmentStatistics {
   pending: number
 }
 
+export interface AppointmentDailyStatistics {
+  day: number
+  count: number
+}
+
 export interface CreateAppointmentInput {
   customerId: number
   serviceId: number
@@ -232,6 +237,46 @@ export async function getAppointmentStatistics(
   }
 
   return result[0]
+}
+
+export async function getAppointmentDailyStatistics(
+  year: number,
+  month: number,
+  signal?: AbortSignal,
+): Promise<AppointmentDailyStatistics[]> {
+  if (!Number.isInteger(year) || year < 1 || year > 9999 ||
+      !Number.isInteger(month) || month < 1 || month > 12) {
+    throw new Error('Selecciona un mes válido.')
+  }
+
+  const lastDate = new Date(0)
+  lastDate.setFullYear(year, month, 0)
+  const daysInMonth = lastDate.getDate()
+  const params = new URLSearchParams({ year: String(year), month: String(month) })
+  const response = await request(`/api/statics/appoinment/daily?${params}`, { signal })
+  const result: unknown = await response.json()
+
+  if (!Array.isArray(result) || result.length !== daysInMonth) {
+    throw new Error('El servidor devolvió conteos diarios no válidos.')
+  }
+
+  const days = new Set<number>()
+  for (const item of result as unknown[]) {
+    if (typeof item !== 'object' || item === null) {
+      throw new Error('El servidor devolvió conteos diarios no válidos.')
+    }
+    const { day, count } = item as Record<string, unknown>
+    if (
+      typeof day !== 'number' || !Number.isInteger(day) ||
+      day < 1 || day > daysInMonth || days.has(day) ||
+      typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0
+    ) {
+      throw new Error('El servidor devolvió conteos diarios no válidos.')
+    }
+    days.add(day)
+  }
+
+  return result as AppointmentDailyStatistics[]
 }
 
 export async function listAppointmentSchedule(

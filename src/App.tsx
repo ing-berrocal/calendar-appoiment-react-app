@@ -32,7 +32,7 @@ import { ServiceDetailPage, ServicesPage } from './modules/services'
 
 function App() {
   const { user, logout } = useAuth()
-  const { pathname } = useLocation()
+  const { pathname, key: locationKey } = useLocation()
   const navigate = useNavigate()
   const isAppointmentEditRoute = pathname.startsWith(
     '/appoiment/admin/edit/',
@@ -200,7 +200,7 @@ function App() {
               element={<ServiceDetailPage />}
             />
             <Route path="/services" element={<ServicesPage />} />
-            <Route path="*" element={<AppointmentsPage />} />
+            <Route path="*" element={<AppointmentsPage key={locationKey} />} />
           </Routes>
         </Content>
       </Container>
