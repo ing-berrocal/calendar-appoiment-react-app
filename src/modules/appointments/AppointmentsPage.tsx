@@ -3,8 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Badge, Button, Calendar, Panel, Stack } from 'rsuite'
 import { Plus } from '@rsuite/icons'
 import {
+  getAppointmentDailyStatistics,
   getAppointmentStatistics,
   listAppointments,
+  type AppointmentDailyStatistics,
   type AppointmentStatistics,
   type AppointmentStatus,
   type AppointmentView,
@@ -28,12 +30,16 @@ type StatisticsState =
   | { key: string; status: 'error' }
   | { key: string; status: 'success'; data: AppointmentStatistics }
 
+type DailyStatisticsState =
+  | { key: string; status: 'loading' }
+  | { key: string; status: 'error' }
+  | { key: string; status: 'success'; data: AppointmentDailyStatistics[] }
+
 export function AppointmentsPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const [selectedDate, setSelectedDate] = useState(
-    () =>
-      getAppointmentDateFromState(location.state) ?? new Date(2026, 11, 17),
+    () => getAppointmentDateFromState(location.state) ?? new Date(),
   )
   const [appointments, setAppointments] = useState<AppointmentView[]>([])
   const [appointmentsLoading, setAppointmentsLoading] = useState(false)
@@ -41,9 +47,13 @@ export function AppointmentsPage() {
   const [statisticsState, setStatisticsState] = useState<StatisticsState | null>(
     null,
   )
+  const [dailyStatisticsState, setDailyStatisticsState] =
+    useState<DailyStatisticsState | null>(null)
+  const [dailyStatisticsAttempt, setDailyStatisticsAttempt] = useState(0)
   const selectedYear = selectedDate.getFullYear()
   const selectedMonth = selectedDate.getMonth() + 1
   const statisticsKey = `${selectedYear}-${selectedMonth}`
+  const dailyStatisticsKey = `${statisticsKey}-${dailyStatisticsAttempt}`
 
   useEffect(() => {
     const controller = new AbortController()
@@ -70,6 +80,29 @@ export function AppointmentsPage() {
 
     return () => controller.abort()
   }, [selectedYear, selectedMonth])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const key = `${selectedYear}-${selectedMonth}-${dailyStatisticsAttempt}`
+
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return
+      setDailyStatisticsState({ key, status: 'loading' })
+      return getAppointmentDailyStatistics(selectedYear, selectedMonth, controller.signal)
+        .then((data) => {
+          if (!controller.signal.aborted) {
+            setDailyStatisticsState({ key, status: 'success', data })
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setDailyStatisticsState({ key, status: 'error' })
+          }
+        })
+    })
+
+    return () => controller.abort()
+  }, [selectedYear, selectedMonth, dailyStatisticsAttempt])
 
   useEffect(() => {
     let cancelled = false
@@ -119,6 +152,11 @@ export function AppointmentsPage() {
   })
   const currentStatistics =
     statisticsState?.key === statisticsKey ? statisticsState : null
+  const currentDailyStatistics =
+    dailyStatisticsState?.key === dailyStatisticsKey ? dailyStatisticsState : null
+  const dailyCounts = currentDailyStatistics?.status === 'success'
+    ? new Map(currentDailyStatistics.data.map(({ day, count }) => [day, count]))
+    : new Map<number, number>()
 
   return (
     <div className="agenda-page">
@@ -199,8 +237,45 @@ export function AppointmentsPage() {
             value={selectedDate}
             onChange={setSelectedDate}
             onSelect={setSelectedDate}
+            renderCell={(date) => {
+              if (date.getFullYear() !== selectedYear || date.getMonth() + 1 !== selectedMonth) {
+                return null
+              }
+              const count = dailyCounts.get(date.getDate()) ?? 0
+              return count > 0
+                ? <span className="calendar-day-count" aria-hidden="true">{count}</span>
+                : null
+            }}
             bordered
           />
+          {currentDailyStatistics?.status === 'error' ? (
+            <div className="services-error calendar-count-message" role="alert">
+              <span>No se pudieron cargar los conteos de citas del mes.</span>
+              <Button size="sm" onClick={() => setDailyStatisticsAttempt((attempt) => attempt + 1)}>
+                Reintentar
+              </Button>
+            </div>
+          ) : currentDailyStatistics?.status !== 'success' ? (
+            <div className="services-message calendar-count-message" role="status">
+              Cargando conteos de citas...
+            </div>
+          ) : (
+            <div className="calendar-count-accessible">
+              <p>Conteos de citas activas para {selectedMonthLabel}:</p>
+              {currentDailyStatistics.data.some(({ count }) => count > 0) ? (
+                <ul>
+                  {currentDailyStatistics.data
+                    .filter(({ count }) => count > 0)
+                    .sort((a, b) => a.day - b.day)
+                    .map(({ day, count }) => (
+                      <li key={day}>{day}: {count} {count === 1 ? 'cita activa' : 'citas activas'}</li>
+                    ))}
+                </ul>
+              ) : (
+                <p>No hay citas activas este mes.</p>
+              )}
+            </div>
+          )}
         </Panel>
 
         <Panel bordered className="agenda-panel">
