@@ -88,8 +88,14 @@ function customerRequestBody(input: CreateCustomerInput, id?: number) {
   }
 }
 
-export async function listCustomers(): Promise<Customer[]> {
-  const response = await request('/api/customer')
+function customerPath(tenantId: string): string {
+  const tenant = tenantId.trim()
+  if (!tenant) throw new Error('Selecciona una empresa en Configuración.')
+  return `/api/customer/${encodeURIComponent(tenant)}`
+}
+
+export async function listCustomers(tenantId: string): Promise<Customer[]> {
+  const response = await request(customerPath(tenantId))
   const customers: unknown = await response.json()
 
   if (!Array.isArray(customers) || !customers.every(isCustomer)) {
@@ -101,20 +107,25 @@ export async function listCustomers(): Promise<Customer[]> {
 
 export async function createCustomer(
   input: CreateCustomerInput,
+  tenantId: string,
 ): Promise<Customer[]> {
   validateCustomer(input)
-  await request('/api/customer', jsonRequest('POST', customerRequestBody(input)))
-  return listCustomers()
+  await request(
+    customerPath(tenantId),
+    jsonRequest('POST', customerRequestBody(input)),
+  )
+  return listCustomers(tenantId)
 }
 
 export async function updateCustomer(
   customerId: number,
   input: UpdateCustomerInput,
+  tenantId: string,
 ): Promise<Customer[]> {
   validateCustomer(input)
   await request(
-    '/api/customer',
+    customerPath(tenantId),
     jsonRequest('PUT', customerRequestBody(input, customerId)),
   )
-  return listCustomers()
+  return listCustomers(tenantId)
 }

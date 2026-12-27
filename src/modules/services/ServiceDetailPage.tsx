@@ -11,9 +11,11 @@ import {
   type Service,
   type ServiceInstance,
 } from './serviceApi'
+import { useTenant } from '../tenants'
 
 function ServiceDetailPage() {
   const navigate = useNavigate()
+  const { selectedTenant } = useTenant()
   const { serviceId } = useParams<{ serviceId: string }>()
   const parsedServiceId = Number(serviceId)
   const invalidServiceId =
@@ -54,12 +56,12 @@ function ServiceDetailPage() {
   const instancesBusy = creating || deleting
 
   useEffect(() => {
-    if (invalidServiceId) return
+    if (invalidServiceId || !selectedTenant) return
 
     let cancelled = false
     Promise.all([
-      listServices(),
-      listServiceInstances(parsedServiceId),
+      listServices(selectedTenant),
+      listServiceInstances(selectedTenant, parsedServiceId),
     ])
       .then(([services, serviceInstances]) => {
         if (cancelled) return
@@ -90,7 +92,7 @@ function ServiceDetailPage() {
     return () => {
       cancelled = true
     }
-  }, [invalidServiceId, parsedServiceId])
+  }, [invalidServiceId, parsedServiceId, selectedTenant])
 
   useEffect(() => {
     return () => {
@@ -118,6 +120,10 @@ function ServiceDetailPage() {
     if (!service?.state || service.serviceId !== parsedServiceId || instancesBusy) {
       return
     }
+    if (!selectedTenant) {
+      setCreateError('Selecciona una empresa en Configuración.')
+      return
+    }
 
     const requestId = ++createRequestId.current
     setCreateForService(parsedServiceId)
@@ -127,7 +133,7 @@ function ServiceDetailPage() {
     setCreateEmployeeLoadFailed(false)
     setCreateEmployeesLoading(true)
     try {
-      const employeeList = await listEmployees()
+      const employeeList = await listEmployees(selectedTenant)
       if (requestId === createRequestId.current) {
         setCreateEmployees(employeeList)
       }
@@ -162,19 +168,23 @@ function ServiceDetailPage() {
       setCreateError('Solo se pueden agregar instancias a servicios activos.')
       return
     }
+    if (!selectedTenant) {
+      setCreateError('Selecciona una empresa en Configuración.')
+      return
+    }
 
     const requestId = createRequestId.current
     createSavingRef.current = true
     setCreatingForService(parsedServiceId)
     setCreateError('')
     try {
-      await createServiceInstance(parsedServiceId, createEmployeeId)
+      await createServiceInstance(selectedTenant, parsedServiceId, createEmployeeId)
       if (requestId !== createRequestId.current) return
 
       setCreateForService(null)
       const [instancesResult, servicesResult] = await Promise.allSettled([
-        listServiceInstances(parsedServiceId),
-        listServices(),
+        listServiceInstances(selectedTenant, parsedServiceId),
+        listServices(selectedTenant),
       ])
       if (requestId !== createRequestId.current) return
 
@@ -214,6 +224,10 @@ function ServiceDetailPage() {
   }
 
   async function openAssignmentDialog(instance: ServiceInstance) {
+    if (!selectedTenant) {
+      setAssignmentError('Selecciona una empresa en Configuración.')
+      return
+    }
     const requestId = employeeRequestId.current + 1
     employeeRequestId.current = requestId
     setSelectedEmployeeId(instance.employeeId ?? null)
@@ -226,7 +240,7 @@ function ServiceDetailPage() {
     setEmployeesLoading(true)
 
     try {
-      const employeeList = await listEmployees()
+      const employeeList = await listEmployees(selectedTenant)
       if (requestId === employeeRequestId.current) {
         setEmployees(employeeList)
         if (instance.employeeId == null && instance.employeeName?.trim()) {
@@ -256,19 +270,24 @@ function ServiceDetailPage() {
 
   async function saveAssignment(employeeId: number | null) {
     if (!selectedInstance) return
+    if (!selectedTenant) {
+      setAssignmentError('Selecciona una empresa en Configuración.')
+      return
+    }
 
     setSavingAssignment(true)
     setAssignmentError('')
 
     try {
       await updateServiceInstanceEmployee(
+        selectedTenant,
         selectedInstance.serviceInstanceId,
         employeeId,
         instanceActive ? 'ACTIVE' : 'INACTIVE',
       )
       closeAssignmentDialog()
       try {
-        setInstances(await listServiceInstances(parsedServiceId))
+        setInstances(await listServiceInstances(selectedTenant, parsedServiceId))
         setRefreshError('')
       } catch (error) {
         setRefreshError(
@@ -289,22 +308,22 @@ function ServiceDetailPage() {
   }
 
   async function handleDeleteInstance() {
-    if (!selectedInstance || deleteSavingRef.current) return
+    if (!selectedInstance || deleteSavingRef.current || !selectedTenant) return
 
     const requestId = ++deleteRequestId.current
     deleteSavingRef.current = true
     setDeletingForService(parsedServiceId)
     setDeleteError('')
     try {
-      await deleteServiceInstance(selectedInstance.serviceInstanceId)
+      await deleteServiceInstance(selectedTenant, selectedInstance.serviceInstanceId)
       if (requestId !== deleteRequestId.current) return
 
       employeeRequestId.current += 1
       setSelectedInstance(null)
       setConfirmDelete(false)
       const [instancesResult, servicesResult] = await Promise.allSettled([
-        listServiceInstances(parsedServiceId),
-        listServices(),
+        listServiceInstances(selectedTenant, parsedServiceId),
+        listServices(selectedTenant),
       ])
       if (requestId !== deleteRequestId.current) return
 

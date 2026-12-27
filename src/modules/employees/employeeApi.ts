@@ -58,8 +58,15 @@ function jsonRequest(method: 'POST' | 'PUT', body: unknown): RequestInit {
   }
 }
 
-export async function listEmployees(): Promise<Employee[]> {
-  const response = await request('/api/employee')
+function employeePath(tenantId: string, suffix = ''): string {
+  if (!tenantId.trim()) {
+    throw new Error('Selecciona una empresa para administrar los empleados.')
+  }
+  return `/api/employee/${encodeURIComponent(tenantId)}${suffix}`
+}
+
+export async function listEmployees(tenantId: string): Promise<Employee[]> {
+  const response = await request(employeePath(tenantId))
   const employees: unknown = await response.json()
 
   if (!Array.isArray(employees)) {
@@ -79,23 +86,25 @@ export async function listEmployees(): Promise<Employee[]> {
 
 export async function createEmployee(
   input: EmployeeInput,
+  tenantId: string,
 ): Promise<Employee[]> {
   validateEmployee(input)
   await request(
-    '/api/employee',
+    employeePath(tenantId),
     jsonRequest('POST', { fullName: input.fullName.trim() }),
   )
-  return listEmployees()
+  return listEmployees(tenantId)
 }
 
 export async function updateEmployee(
   employeeId: number,
   input: EmployeeInput,
+  tenantId: string,
 ): Promise<Employee[]> {
   validateEmployee(input)
   await request(
-    `/api/employee/${encodeURIComponent(employeeId)}`,
+    employeePath(tenantId, `/${encodeURIComponent(employeeId)}`),
     jsonRequest('PUT', { fullName: input.fullName.trim() }),
   )
-  return listEmployees()
+  return listEmployees(tenantId)
 }

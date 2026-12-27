@@ -8,6 +8,7 @@ import {
   updateCustomer,
   type Customer,
 } from './customerApi'
+import { useTenant } from '../tenants'
 
 interface CustomerForm {
   documentNumber: string
@@ -26,6 +27,7 @@ const emptyForm: CustomerForm = {
 }
 
 function CustomersPage() {
+  const { selectedTenant } = useTenant()
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState('')
@@ -53,13 +55,24 @@ function CustomersPage() {
   )
 
   useEffect(() => {
-    void listCustomers()
-      .then(setCustomers)
-      .catch(() => {
-        setPageError('No se pudieron cargar los clientes. Intenta nuevamente.')
+    if (!selectedTenant) return
+    let cancelled = false
+    void listCustomers(selectedTenant)
+      .then((nextCustomers) => {
+        if (!cancelled) setCustomers(nextCustomers)
       })
-      .finally(() => setLoading(false))
-  }, [])
+      .catch(() => {
+        if (!cancelled) {
+          setPageError('No se pudieron cargar los clientes. Intenta nuevamente.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedTenant])
 
   function openCreateDialog() {
     setEditingCustomer(null)
@@ -83,13 +96,17 @@ function CustomersPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!selectedTenant) {
+      setFormError('Selecciona una empresa en Configuración.')
+      return
+    }
     setSaving(true)
     setFormError('')
 
     try {
       const nextCustomers = editingCustomer
-        ? await updateCustomer(editingCustomer.id, form)
-        : await createCustomer(form)
+        ? await updateCustomer(editingCustomer.id, form, selectedTenant)
+        : await createCustomer(form, selectedTenant)
 
       setCustomers(nextCustomers)
       setPage(1)

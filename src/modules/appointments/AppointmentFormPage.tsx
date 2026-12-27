@@ -34,6 +34,7 @@ import {
   type Service,
   type ServiceInstance,
 } from '../services/serviceApi'
+import { useTenant } from '../tenants'
 import './appointments.css'
 
 interface AppointmentForm {
@@ -113,6 +114,7 @@ function getDateKey(date: Date | null): string | null {
 export function AppointmentFormPage() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { selectedTenant } = useTenant()
   const { appointmentId: routeAppointmentId } = useParams()
   const isEditMode = routeAppointmentId !== undefined
   const editAppointment = getEditAppointment(location.state, routeAppointmentId)
@@ -228,14 +230,14 @@ export function AppointmentFormPage() {
       setInstancesServiceId(null)
       setFormError('')
 
-      if (serviceId === null) {
+      if (serviceId === null || !selectedTenant) {
         setServiceInstancesLoading(false)
         return
       }
 
       setServiceInstancesLoading(true)
       try {
-        const nextInstances = await listServiceInstances(serviceId)
+        const nextInstances = await listServiceInstances(selectedTenant, serviceId)
         if (requestId === serviceRequestId.current) {
           const selectableInstances = nextInstances.filter(
             (instance) =>
@@ -270,17 +272,17 @@ export function AppointmentFormPage() {
         }
       }
     },
-    [],
+    [selectedTenant],
   )
 
   useEffect(() => {
-    if (isEditMode) {
+    if (isEditMode || !selectedTenant) {
       return
     }
 
     let cancelled = false
 
-    void listCustomers()
+    void listCustomers(selectedTenant)
       .then((nextCustomers) => {
         if (!cancelled) {
           setCustomers(nextCustomers.filter((customer) => customer.state))
@@ -304,12 +306,14 @@ export function AppointmentFormPage() {
     return () => {
       cancelled = true
     }
-  }, [isEditMode])
+  }, [isEditMode, selectedTenant])
 
   useEffect(() => {
+    if (!selectedTenant) return
+
     let cancelled = false
 
-    void listServices()
+    void listServices(selectedTenant)
       .then((nextServices) => {
         if (!cancelled) {
           const availableServices = nextServices.filter(
@@ -352,7 +356,7 @@ export function AppointmentFormPage() {
     return () => {
       cancelled = true
     }
-  }, [editAppointment, loadServiceInstances, serviceLoadAttempt])
+  }, [editAppointment, loadServiceInstances, serviceLoadAttempt, selectedTenant])
 
   useEffect(() => {
     return () => {
@@ -364,7 +368,7 @@ export function AppointmentFormPage() {
     const serviceId = selectedServiceId
     const instanceId = form.serviceInstanceId
     const date = dateKey ? parseAppointmentDate(dateKey) : null
-    if (!availabilityKey || serviceId === null || instanceId === null || !date) {
+    if (!availabilityKey || serviceId === null || instanceId === null || !date || !selectedTenant) {
       return
     }
 
@@ -372,6 +376,7 @@ export function AppointmentFormPage() {
     let cancelled = false
 
     void listAvailableAppointmentTimes(
+      selectedTenant,
       date,
       serviceId,
       instanceId,
@@ -416,6 +421,7 @@ export function AppointmentFormPage() {
     editAppointment,
     form.serviceInstanceId,
     selectedServiceId,
+    selectedTenant,
   ])
 
   function handleFormChange(value: AppointmentForm) {
@@ -450,6 +456,10 @@ export function AppointmentFormPage() {
       setStatusError('Selecciona un estado para la cita.')
       return
     }
+    if (!selectedTenant) {
+      setStatusError('Selecciona una empresa en Configuración.')
+      return
+    }
 
     const note = statusNote.trim()
     if (!note) {
@@ -460,7 +470,12 @@ export function AppointmentFormPage() {
     setUpdatingStatus(true)
     setStatusError('')
     try {
-      await updateAppointmentStatus(editAppointment.id, selectedStatus, note)
+      await updateAppointmentStatus(
+        selectedTenant,
+        editAppointment.id,
+        selectedStatus,
+        note,
+      )
       returnToAgenda(parseAppointmentDate(editAppointment.date))
     } catch (error) {
       setStatusError(
@@ -474,6 +489,10 @@ export function AppointmentFormPage() {
   }
 
   async function handleSubmit() {
+    if (!selectedTenant) {
+      setFormError('Selecciona una empresa en Configuración.')
+      return
+    }
     if (!editAppointment && form.customerId === null) {
       setFormError('Selecciona un cliente.')
       return
@@ -520,7 +539,7 @@ export function AppointmentFormPage() {
       }
 
       if (editAppointment) {
-        await updateAppointment(editAppointment.id, {
+        await updateAppointment(selectedTenant, editAppointment.id, {
           ...input,
           ...(editAppointment.customerId !== null
             ? { customerId: editAppointment.customerId }
@@ -531,7 +550,7 @@ export function AppointmentFormPage() {
         selectedServiceId !== null &&
         selectedInstance?.employeeId != null
       ) {
-        await createAppointment({
+        await createAppointment(selectedTenant, {
           customerId: form.customerId,
           serviceId: selectedServiceId,
           employeeId: selectedInstance.employeeId,

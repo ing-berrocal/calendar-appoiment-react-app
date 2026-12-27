@@ -8,6 +8,7 @@ import {
   updateService,
   type Service,
 } from './serviceApi'
+import { useTenant } from '../tenants'
 
 interface ServiceForm {
   title: string
@@ -31,6 +32,7 @@ const emptyForm: ServiceForm = {
 
 function ServicesPage() {
   const navigate = useNavigate()
+  const { selectedTenant } = useTenant()
   const [services, setServices] = useState<Service[]>([])
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState('')
@@ -41,13 +43,28 @@ function ServicesPage() {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    void listServices()
-      .then(setServices)
-      .catch(() => {
-        setPageError('No se pudieron cargar los servicios. Intenta nuevamente.')
+    if (!selectedTenant) return
+
+    let cancelled = false
+    void listServices(selectedTenant)
+      .then((result) => {
+        if (!cancelled) setServices(result)
       })
-      .finally(() => setLoading(false))
-  }, [])
+      .catch(() => {
+        if (!cancelled) {
+          setPageError(
+            'No se pudieron cargar los servicios. Intenta nuevamente.',
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedTenant])
 
   function openCreateDialog() {
     setEditingService(null)
@@ -73,6 +90,11 @@ function ServicesPage() {
     const title = form.title.trim()
     const duration = form.durationInMinute
     const concurrency = form.serviceConcurrency
+
+    if (!selectedTenant) {
+      setFormError('Selecciona una empresa en Configuración.')
+      return
+    }
 
     if (title.length < 3) {
       setFormError('El nombre del servicio debe tener al menos 3 caracteres.')
@@ -108,7 +130,7 @@ function ServicesPage() {
           title,
           durationInMinute: duration,
           state: form.state,
-        }))
+        }, selectedTenant))
       } else {
         if (concurrency === null) {
           setFormError('Las instancias deben ser un número entero mínimo de 1.')
@@ -119,7 +141,7 @@ function ServicesPage() {
           title,
           durationInMinute: duration,
           serviceConcurrency: concurrency,
-        }))
+        }, selectedTenant))
       }
 
       setDialogOpen(false)

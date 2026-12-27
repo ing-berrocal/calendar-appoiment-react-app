@@ -2,6 +2,7 @@ import { listAppointmentSchedule, type AppointmentView } from '../appointments/a
 import { formatAppointmentDate } from '../appointments/appointmentDate'
 
 export async function listCalendarAppointments(
+  tenantId: string,
   start: Date,
   end: Date,
   selectedDate: Date,
@@ -22,7 +23,7 @@ export async function listCalendarAppointments(
   }
 
   const results = await Promise.all(
-    months.map((month) => listAppointmentSchedule(month, signal)),
+    months.map((month) => listAppointmentSchedule(tenantId, month, signal)),
   )
   const firstDay = formatAppointmentDate(start)
   const lastDay = formatAppointmentDate(end)

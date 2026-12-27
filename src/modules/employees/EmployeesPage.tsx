@@ -7,6 +7,7 @@ import {
   updateEmployee,
   type Employee,
 } from './employeeApi'
+import { useTenant } from '../tenants'
 
 interface EmployeeForm {
   fullName: string
@@ -15,6 +16,7 @@ interface EmployeeForm {
 const emptyForm: EmployeeForm = { fullName: '' }
 
 function EmployeesPage() {
+  const { selectedTenant } = useTenant()
   const [employees, setEmployees] = useState<Employee[]>([])
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState('')
@@ -25,17 +27,29 @@ function EmployeesPage() {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    void listEmployees()
-      .then(setEmployees)
+    if (!selectedTenant) return
+
+    let cancelled = false
+    void listEmployees(selectedTenant)
+      .then((result) => {
+        if (!cancelled) setEmployees(result)
+      })
       .catch((error: unknown) => {
+        if (cancelled) return
         setPageError(
           error instanceof Error
             ? error.message
             : 'No se pudieron cargar los empleados.',
         )
       })
-      .finally(() => setLoading(false))
-  }, [])
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedTenant])
 
   function openCreateDialog() {
     setEditingEmployee(null)
@@ -53,13 +67,17 @@ function EmployeesPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!selectedTenant) {
+      setFormError('Selecciona una empresa en Configuración.')
+      return
+    }
     setSaving(true)
     setFormError('')
 
     try {
       const nextEmployees = editingEmployee
-        ? await updateEmployee(editingEmployee.id, form)
-        : await createEmployee(form)
+        ? await updateEmployee(editingEmployee.id, form, selectedTenant)
+        : await createEmployee(form, selectedTenant)
 
       setEmployees(nextEmployees)
       setDialogOpen(false)

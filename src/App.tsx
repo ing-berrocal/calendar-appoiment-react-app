@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   Avatar,
   Badge,
+  Button,
   Container,
   Content,
   Header,
@@ -29,9 +30,11 @@ import { AppointmentCalendarPage } from './modules/calendar-agenda'
 import { CustomersPage } from './modules/customers'
 import { EmployeesPage } from './modules/employees'
 import { ServiceDetailPage, ServicesPage } from './modules/services'
+import { SettingsPage, useTenant } from './modules/tenants'
 
 function App() {
   const { user, logout } = useAuth()
+  const { selectedTenant, loading: tenantLoading } = useTenant()
   const { pathname, key: locationKey } = useLocation()
   const navigate = useNavigate()
   const isAppointmentEditRoute = pathname.startsWith(
@@ -39,7 +42,10 @@ function App() {
   )
   const isAppointmentFormRoute =
     pathname === '/appoiment/admin/add' || isAppointmentEditRoute
-  const activeKey = pathname === '/calendar'
+  const isSettingsRoute = pathname.startsWith('/settings')
+  const activeKey = isSettingsRoute
+    ? 'settings'
+    : pathname === '/calendar'
     ? 'calendar'
     : pathname.startsWith('/services')
     ? 'services'
@@ -54,6 +60,7 @@ function App() {
     else if (key === 'employees') void navigate('/employees')
     else if (key === 'agenda') void navigate('/')
     else if (key === 'calendar') void navigate('/calendar')
+    else if (key === 'settings') void navigate('/settings')
   }
   const [expanded, setExpanded] = useState(true)
 
@@ -124,6 +131,8 @@ function App() {
                 ? isAppointmentEditRoute
                   ? 'Editar cita'
                   : 'Nueva cita'
+                : activeKey === 'settings'
+                  ? 'Configuración'
                 : activeKey === 'calendar'
                   ? 'Calendario de citas'
                 : activeKey === 'services'
@@ -139,6 +148,8 @@ function App() {
                 ? isAppointmentEditRoute
                   ? 'Editar una cita'
                   : 'Agendar una cita'
+                : activeKey === 'settings'
+                  ? 'Empresa y preferencias'
                 : activeKey === 'calendar'
                   ? 'Visualización de citas'
                 : activeKey === 'services'
@@ -183,7 +194,30 @@ function App() {
         </Header>
 
         <Content className="page-content">
-          <Routes>
+          {isSettingsRoute ? (
+            <SettingsPage />
+          ) : !selectedTenant ? (
+            <section className="tenant-required" role="status">
+              {tenantLoading ? (
+                <p>Verificando empresas autorizadas...</p>
+              ) : (
+                <>
+                  <h2>Selecciona una empresa</h2>
+                  <p>
+                    Debes seleccionar una empresa en Configuración para
+                    continuar.
+                  </p>
+                  <Button
+                    appearance="primary"
+                    onClick={() => void navigate('/settings')}
+                  >
+                    Ir a Configuración
+                  </Button>
+                </>
+              )}
+            </section>
+          ) : (
+          <Routes key={selectedTenant}>
             <Route path="/calendar" element={<AppointmentCalendarPage />} />
             <Route
               path="/appoiment/admin/add"
@@ -202,6 +236,7 @@ function App() {
             <Route path="/services" element={<ServicesPage />} />
             <Route path="*" element={<AppointmentsPage key={locationKey} />} />
           </Routes>
+          )}
         </Content>
       </Container>
     </Container>
