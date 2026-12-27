@@ -202,6 +202,13 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   return response
 }
 
+function tenantPath(tenantId: string, path: string): string {
+  if (!tenantId.trim()) {
+    throw new Error('Selecciona una empresa para administrar las citas.')
+  }
+  return `${path}/${encodeURIComponent(tenantId)}`
+}
+
 function formatQueryDate(date: Date): string {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -210,6 +217,7 @@ function formatQueryDate(date: Date): string {
 }
 
 export async function getAppointmentStatistics(
+  tenantId: string,
   year: number,
   month: number,
   signal?: AbortSignal,
@@ -221,7 +229,10 @@ export async function getAppointmentStatistics(
     startDate: `${monthPrefix}-01`,
     endDate: `${monthPrefix}-${String(lastDate.getDate()).padStart(2, '0')}`,
   })
-  const response = await request(`/api/statics/appoinment?${params}`, { signal })
+  const response = await request(
+    `${tenantPath(tenantId, '/api/statics/appoinment')}?${params}`,
+    { signal },
+  )
   const result: unknown = await response.json()
 
   if (!Array.isArray(result) || !result.every(isAppointmentStatistics)) {
@@ -240,6 +251,7 @@ export async function getAppointmentStatistics(
 }
 
 export async function getAppointmentDailyStatistics(
+  tenantId: string,
   year: number,
   month: number,
   signal?: AbortSignal,
@@ -253,7 +265,10 @@ export async function getAppointmentDailyStatistics(
   lastDate.setFullYear(year, month, 0)
   const daysInMonth = lastDate.getDate()
   const params = new URLSearchParams({ year: String(year), month: String(month) })
-  const response = await request(`/api/statics/appoinment/daily?${params}`, { signal })
+  const response = await request(
+    `${tenantPath(tenantId, '/api/statics/appoinment')}/daily?${params}`,
+    { signal },
+  )
   const result: unknown = await response.json()
 
   if (!Array.isArray(result) || result.length !== daysInMonth) {
@@ -280,12 +295,13 @@ export async function getAppointmentDailyStatistics(
 }
 
 export async function listAppointmentSchedule(
+  tenantId: string,
   date: Date,
   signal?: AbortSignal,
 ): Promise<AppointmentView[]> {
   const queryDate = formatQueryDate(date)
   const response = await request(
-    `/api/appointment/schedule?queryDate=${encodeURIComponent(queryDate)}`,
+    `${tenantPath(tenantId, '/api/appointment')}/schedule?queryDate=${encodeURIComponent(queryDate)}`,
     { signal },
   )
   const appointments: unknown = await response.json()
@@ -297,13 +313,17 @@ export async function listAppointmentSchedule(
   return appointments
 }
 
-export async function listAppointments(date: Date): Promise<AppointmentView[]> {
-  const appointments = await listAppointmentSchedule(date)
+export async function listAppointments(
+  tenantId: string,
+  date: Date,
+): Promise<AppointmentView[]> {
+  const appointments = await listAppointmentSchedule(tenantId, date)
   const queryDate = formatQueryDate(date)
   return appointments.filter((appointment) => appointment.date === queryDate)
 }
 
 export async function listAvailableAppointmentTimes(
+  tenantId: string,
   date: Date,
   serviceId: number,
   serviceInstanceId: number,
@@ -313,9 +333,10 @@ export async function listAvailableAppointmentTimes(
     queryDate: formatQueryDate(date),
     serviceId: String(serviceId),
   })
-  const response = await request(`/api/schedule/instance-by?${params}`, {
-    signal,
-  })
+  const response = await request(
+    `${tenantPath(tenantId, '/api/schedule')}/instance-by?${params}`,
+    { signal },
+  )
   const availability: unknown = await response.json()
 
   if (
@@ -337,6 +358,7 @@ export async function listAvailableAppointmentTimes(
 }
 
 export async function createAppointment(
+  tenantId: string,
   input: CreateAppointmentInput,
 ): Promise<AppointmentView[]> {
   if (!Number.isInteger(input.customerId) || input.customerId < 1) {
@@ -362,7 +384,7 @@ export async function createAppointment(
     throw new Error('Selecciona una hora válida.')
   }
 
-  await request('/api/appointment/add', {
+  await request(`${tenantPath(tenantId, '/api/appointment')}/add`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -374,10 +396,11 @@ export async function createAppointment(
     }),
   })
 
-  return listAppointments(date)
+  return listAppointments(tenantId, date)
 }
 
 export async function updateAppointment(
+  tenantId: string,
   appointmentId: number,
   input: UpdateAppointmentInput,
 ): Promise<void> {
@@ -401,21 +424,25 @@ export async function updateAppointment(
     throw new Error('Selecciona una hora válida.')
   }
 
-  await request(`/api/appointment/edit/${encodeURIComponent(appointmentId)}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...(input.customerId !== undefined
-        ? { customerId: input.customerId }
-        : {}),
-      serviceInstanceId: input.serviceInstanceId,
-      requestDate: input.date,
-      requestTime: input.appointmentTime,
-    }),
-  })
+  await request(
+    `${tenantPath(tenantId, '/api/appointment')}/edit/${encodeURIComponent(appointmentId)}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(input.customerId !== undefined
+          ? { customerId: input.customerId }
+          : {}),
+        serviceInstanceId: input.serviceInstanceId,
+        requestDate: input.date,
+        requestTime: input.appointmentTime,
+      }),
+    },
+  )
 }
 
 export async function updateAppointmentStatus(
+  tenantId: string,
   appointmentId: number,
   status: AppointmentStatusCode,
   note: string,
@@ -430,7 +457,7 @@ export async function updateAppointmentStatus(
     throw new Error('Escribe una nota para cambiar el estado de la cita.')
   }
 
-  await request('/api/appointment/edit-status', {
+  await request(`${tenantPath(tenantId, '/api/appointment')}/edit-status`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

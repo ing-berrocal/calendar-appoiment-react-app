@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Button, Modal, SelectPicker } from 'rsuite'
+import { useTenant } from '../tenants'
 import { formatAppointmentDate, getAppointmentDateFromState, parseAppointmentDate } from '../appointments/appointmentDate'
 import { listCalendarAppointments } from './calendarApi'
 import { getCalendarDays, moveCalendarDate, type CalendarView } from './calendarDates'
@@ -55,6 +56,7 @@ function AppointmentButton({ appointment, onSelect }: {
 
 export function AppointmentCalendarPage() {
   const location = useLocation()
+  const { selectedTenant } = useTenant()
   const systemDate = new Date()
   const systemDateKey = formatAppointmentDate(systemDate)
   const systemHour = systemDate.getHours()
@@ -88,6 +90,7 @@ export function AppointmentCalendarPage() {
   )
 
   useEffect(() => {
+    if (!selectedTenant) return
     let cancelled = false
     const controller = new AbortController()
     void Promise.resolve().then(async () => {
@@ -97,7 +100,7 @@ export function AppointmentCalendarPage() {
         const end = parseAppointmentDate(endKey)
         const selected = parseAppointmentDate(selectedDateKey)
         if (!start || !end || !selected) throw new Error('Invalid calendar period')
-        const result = await listCalendarAppointments(start, end, selected, controller.signal)
+        const result = await listCalendarAppointments(selectedTenant, start, end, selected, controller.signal)
         if (!cancelled) setResult({ key: requestKey, appointments: result, error: '' })
       } catch {
         if (!cancelled) setResult({
@@ -111,7 +114,7 @@ export function AppointmentCalendarPage() {
       cancelled = true
       controller.abort()
     }
-  }, [startKey, endKey, selectedDateKey, requestKey])
+  }, [selectedTenant, startKey, endKey, selectedDateKey, requestKey])
 
   const appointmentsByDate = useMemo(() => {
     const grouped = new Map<string, AppointmentView[]>()

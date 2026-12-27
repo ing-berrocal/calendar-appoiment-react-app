@@ -12,9 +12,9 @@ type Status = 'loading' | 'authenticated' | 'signed-out' | 'error'
 
 function buildUser(): AuthUser | null {
   const token = keycloak?.tokenParsed as
-    | { name?: string; preferred_username?: string; email?: string }
+    | { sub?: string; name?: string; preferred_username?: string; email?: string }
     | undefined
-  if (!token) return null
+  if (!token?.sub) return null
   const name = token.name ?? token.preferred_username ?? token.email ?? 'Usuario'
   const initials =
     name
@@ -23,7 +23,7 @@ function buildUser(): AuthUser | null {
       .slice(0, 2)
       .map((part) => part[0].toUpperCase())
       .join('') || 'U'
-  return { name, initials, email: token.email }
+  return { id: token.sub, name, initials, email: token.email }
 }
 
 function Message({ children }: { children: ReactNode }) {

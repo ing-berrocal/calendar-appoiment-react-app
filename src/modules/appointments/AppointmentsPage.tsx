@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Badge, Button, Calendar, Panel, Stack } from 'rsuite'
 import { Plus } from '@rsuite/icons'
+import { useTenant } from '../tenants'
 import {
   getAppointmentDailyStatistics,
   getAppointmentStatistics,
@@ -38,6 +39,7 @@ type DailyStatisticsState =
 export function AppointmentsPage() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { selectedTenant } = useTenant()
   const [selectedDate, setSelectedDate] = useState(
     () => getAppointmentDateFromState(location.state) ?? new Date(),
   )
@@ -56,6 +58,7 @@ export function AppointmentsPage() {
   const dailyStatisticsKey = `${statisticsKey}-${dailyStatisticsAttempt}`
 
   useEffect(() => {
+    if (!selectedTenant) return
     const controller = new AbortController()
     const key = `${selectedYear}-${selectedMonth}`
 
@@ -65,7 +68,7 @@ export function AppointmentsPage() {
       }
 
       setStatisticsState({ key, status: 'loading' })
-      return getAppointmentStatistics(selectedYear, selectedMonth, controller.signal)
+      return getAppointmentStatistics(selectedTenant, selectedYear, selectedMonth, controller.signal)
         .then((data) => {
           if (!controller.signal.aborted) {
             setStatisticsState({ key, status: 'success', data })
@@ -79,16 +82,17 @@ export function AppointmentsPage() {
     })
 
     return () => controller.abort()
-  }, [selectedYear, selectedMonth])
+  }, [selectedTenant, selectedYear, selectedMonth])
 
   useEffect(() => {
+    if (!selectedTenant) return
     const controller = new AbortController()
     const key = `${selectedYear}-${selectedMonth}-${dailyStatisticsAttempt}`
 
     void Promise.resolve().then(() => {
       if (controller.signal.aborted) return
       setDailyStatisticsState({ key, status: 'loading' })
-      return getAppointmentDailyStatistics(selectedYear, selectedMonth, controller.signal)
+      return getAppointmentDailyStatistics(selectedTenant, selectedYear, selectedMonth, controller.signal)
         .then((data) => {
           if (!controller.signal.aborted) {
             setDailyStatisticsState({ key, status: 'success', data })
@@ -102,9 +106,10 @@ export function AppointmentsPage() {
     })
 
     return () => controller.abort()
-  }, [selectedYear, selectedMonth, dailyStatisticsAttempt])
+  }, [selectedTenant, selectedYear, selectedMonth, dailyStatisticsAttempt])
 
   useEffect(() => {
+    if (!selectedTenant) return
     let cancelled = false
 
     void Promise.resolve().then(() => {
@@ -115,7 +120,7 @@ export function AppointmentsPage() {
       setAppointmentsLoading(true)
       setAppointmentsError('')
 
-      return listAppointments(selectedDate)
+      return listAppointments(selectedTenant, selectedDate)
         .then((nextAppointments) => {
           if (!cancelled) {
             setAppointments(nextAppointments)
@@ -139,7 +144,7 @@ export function AppointmentsPage() {
     return () => {
       cancelled = true
     }
-  }, [selectedDate])
+  }, [selectedTenant, selectedDate])
 
   const selectedDateLabel = selectedDate.toLocaleDateString('es-ES', {
     day: 'numeric',

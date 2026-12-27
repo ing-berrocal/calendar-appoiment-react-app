@@ -93,8 +93,14 @@ function jsonRequest(method: 'POST' | 'PUT', body: unknown): RequestInit {
   }
 }
 
-export async function listServices(): Promise<Service[]> {
-  const response = await request('/api/service')
+export async function listServices(tenantId: string): Promise<Service[]> {
+  if (!tenantId.trim()) {
+    throw new Error('Selecciona una empresa para consultar los servicios.')
+  }
+
+  const response = await request(
+    `/api/service/${encodeURIComponent(tenantId)}`,
+  )
   const services: unknown = await response.json()
 
   if (!Array.isArray(services) || !services.every(isService)) {
@@ -106,6 +112,7 @@ export async function listServices(): Promise<Service[]> {
 
 export async function createService(
   input: CreateServiceInput,
+  tenantId: string,
 ): Promise<Service[]> {
   validateServiceDetails(input.title, input.durationInMinute)
   if (
@@ -124,12 +131,13 @@ export async function createService(
     }),
   )
 
-  return listServices()
+  return listServices(tenantId)
 }
 
 export async function updateService(
   serviceId: number,
   input: UpdateServiceInput,
+  tenantId: string,
 ): Promise<Service[]> {
   validateServiceDetails(input.title, input.durationInMinute)
   await request(
@@ -144,14 +152,21 @@ export async function updateService(
     jsonRequest('PUT', { state: input.state }),
   )
 
-  return listServices()
+  return listServices(tenantId)
+}
+
+function instancePath(tenantId: string, suffix = ''): string {
+  const tenant = tenantId.trim()
+  if (!tenant) throw new Error('Selecciona una empresa en Configuración.')
+  return `/api/service/${encodeURIComponent(tenant)}/instance${suffix}`
 }
 
 export async function listServiceInstances(
+  tenantId: string,
   serviceId: number,
 ): Promise<ServiceInstance[]> {
   const response = await request(
-    `/api/service/instance?service-id=${encodeURIComponent(serviceId)}`,
+    `${instancePath(tenantId)}?service-id=${encodeURIComponent(serviceId)}`,
   )
   const instances: unknown = await response.json()
 
@@ -191,6 +206,7 @@ export async function listServiceInstances(
 }
 
 export async function createServiceInstance(
+  tenantId: string,
   serviceId: number,
   employeeId: number,
 ): Promise<void> {
@@ -202,12 +218,13 @@ export async function createServiceInstance(
   }
 
   await request(
-    '/api/service/instance',
+    instancePath(tenantId),
     jsonRequest('POST', { serviceId, employeeId, state: 'ACTIVE' }),
   )
 }
 
 export async function deleteServiceInstance(
+  tenantId: string,
   serviceInstanceId: number,
 ): Promise<void> {
   if (!Number.isInteger(serviceInstanceId) || serviceInstanceId < 1) {
@@ -215,12 +232,13 @@ export async function deleteServiceInstance(
   }
 
   await request(
-    `/api/service/instance/${encodeURIComponent(serviceInstanceId)}`,
+    instancePath(tenantId, `/${encodeURIComponent(serviceInstanceId)}`),
     { method: 'DELETE' },
   )
 }
 
 export async function updateServiceInstanceEmployee(
+  tenantId: string,
   serviceInstanceId: number,
   employeeId: number | null,
   state: ServiceInstanceState,
@@ -236,7 +254,7 @@ export async function updateServiceInstanceEmployee(
   }
 
   await request(
-    `/api/service/instance/${encodeURIComponent(serviceInstanceId)}`,
+    instancePath(tenantId, `/${encodeURIComponent(serviceInstanceId)}`),
     jsonRequest('PUT', { employeeId, state }),
   )
 }
