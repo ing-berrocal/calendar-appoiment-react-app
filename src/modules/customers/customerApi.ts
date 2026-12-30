@@ -1,4 +1,5 @@
 import { authFetch } from '../../auth/authFetch'
+import { getApiUrl } from '../../constants'
 
 export interface Customer {
   id: number
@@ -17,10 +18,6 @@ export type CreateCustomerInput = Pick<
 >
 
 export type UpdateCustomerInput = CreateCustomerInput
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
-).replace(/\/+$/, '')
 
 function validateCustomer(input: CreateCustomerInput): void {
   if (input.fullname.trim().length < 3) {
@@ -58,7 +55,7 @@ function isCustomer(value: unknown): value is Customer {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await authFetch(`${API_BASE_URL}${path}`, init)
+  const response = await authFetch(getApiUrl(path), init)
   if (!response.ok) {
     const detail = (await response.text()).trim()
     throw new Error(

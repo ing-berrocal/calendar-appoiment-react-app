@@ -1,4 +1,5 @@
 import { authFetch } from '../../auth/authFetch'
+import { getApiUrl } from '../../constants'
 
 export interface Employee {
   id: number
@@ -6,10 +7,6 @@ export interface Employee {
 }
 
 export type EmployeeInput = Pick<Employee, 'fullName'>
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
-).replace(/\/+$/, '')
 
 function validateEmployee(input: EmployeeInput): void {
   const fullName = input.fullName.trim()
@@ -40,7 +37,7 @@ function normalizeEmployee(value: unknown): Employee | null {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await authFetch(`${API_BASE_URL}${path}`, init)
+  const response = await authFetch(getApiUrl(path), init)
   if (!response.ok) {
     const detail = (await response.text()).trim()
     throw new Error(

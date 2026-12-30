@@ -1,4 +1,5 @@
 import { authFetch } from '../../auth/authFetch'
+import { getApiUrl } from '../../constants'
 import { isPastAppointmentDate, parseAppointmentDate } from './appointmentDate'
 
 export const APPOINTMENT_STATUS_OPTIONS = [
@@ -56,7 +57,8 @@ export interface CreateAppointmentInput {
 
 export interface UpdateAppointmentInput {
   customerId?: number
-  serviceInstanceId: number
+  serviceId: number
+  employeeId: number
   date: string
   appointmentTime: string
 }
@@ -71,10 +73,6 @@ interface InstanceAvailability {
   serviceInstanceId: number
   availableTimes: AvailableTime[]
 }
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
-).replace(/\/+$/, '')
 
 function isAppointmentView(value: unknown): value is AppointmentView {
   if (typeof value !== 'object' || value === null) {
@@ -191,7 +189,7 @@ function isAppointmentStatistics(
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await authFetch(`${API_BASE_URL}${path}`, init)
+  const response = await authFetch(getApiUrl(path), init)
   if (!response.ok) {
     const detail = (await response.text()).trim()
     throw new Error(
@@ -407,11 +405,11 @@ export async function updateAppointment(
   if (!Number.isInteger(appointmentId) || appointmentId < 1) {
     throw new Error('Selecciona una cita válida.')
   }
-  if (
-    !Number.isInteger(input.serviceInstanceId) ||
-    input.serviceInstanceId < 1
-  ) {
-    throw new Error('Selecciona una instancia del servicio.')
+  if (!Number.isInteger(input.serviceId) || input.serviceId < 1) {
+    throw new Error('Selecciona un servicio.')
+  }
+  if (!Number.isInteger(input.employeeId) || input.employeeId < 1) {
+    throw new Error('Selecciona una instancia con un empleado asignado.')
   }
   const date = parseAppointmentDate(input.date)
   if (!date) {
@@ -433,7 +431,8 @@ export async function updateAppointment(
         ...(input.customerId !== undefined
           ? { customerId: input.customerId }
           : {}),
-        serviceInstanceId: input.serviceInstanceId,
+        serviceId: input.serviceId,
+        employeeId: input.employeeId,
         requestDate: input.date,
         requestTime: input.appointmentTime,
       }),
