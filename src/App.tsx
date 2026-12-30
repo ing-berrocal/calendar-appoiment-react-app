@@ -5,6 +5,7 @@ import {
   Button,
   Container,
   Content,
+  Dropdown,
   Header,
   Nav,
   Sidebar,
@@ -12,7 +13,6 @@ import {
 } from 'rsuite'
 import {
   Calendar as CalendarIcon,
-  Dashboard,
   Exit as ExitIcon,
   Gear,
   Notice,
@@ -34,7 +34,10 @@ import { SettingsPage, useTenant } from './modules/tenants'
 
 function App() {
   const { user, logout } = useAuth()
-  const { selectedTenant, loading: tenantLoading } = useTenant()
+  const { tenants, selectedTenant, loading: tenantLoading } = useTenant()
+  const brandName =
+    tenants.find((item) => item.tenant === selectedTenant)?.razonSocial ||
+    'Clínica Citas'
   const { pathname, key: locationKey } = useLocation()
   const navigate = useNavigate()
   const isAppointmentEditRoute = pathname.startsWith(
@@ -79,16 +82,15 @@ function App() {
               aria-label="Ir al inicio"
               onClick={() => setActiveKey('agenda')}
             >
-              <span className="brand-mark">C</span>
-              {expanded && <span>Clínica Citas</span>}
+              <span className="brand-mark">
+                {brandName.charAt(0).toUpperCase()}
+              </span>
+              {expanded && <span>{brandName}</span>}
             </button>
           </Sidenav.Header>
 
           <Sidenav.Body>
             <Nav activeKey={activeKey} onSelect={setActiveKey}>
-              <Nav.Item eventKey="dashboard" icon={<Dashboard />}>
-                Resumen
-              </Nav.Item>
               <Nav.Item eventKey="agenda" icon={<CalendarIcon />}>
                 Agenda
               </Nav.Item>
@@ -174,13 +176,30 @@ function App() {
               <Badge color="red" content="" />
               <Notice />
             </button>
-            <Avatar circle size="sm" className="user-avatar">
-              {user?.initials}
-            </Avatar>
-            <div className="user-copy">
-              <strong>{user?.name}</strong>
-              {user?.email && <span>{user.email}</span>}
-            </div>
+            <Dropdown
+              placement="bottomEnd"
+              renderToggle={(props, ref) => (
+                <button
+                  {...props}
+                  ref={ref}
+                  className="user-menu-toggle"
+                  type="button"
+                  aria-label="Menú de usuario"
+                >
+                  <Avatar circle size="sm" className="user-avatar">
+                    {user?.initials}
+                  </Avatar>
+                  <div className="user-copy">
+                    <strong>{user?.name}</strong>
+                    {user?.email && <span>{user.email}</span>}
+                  </div>
+                </button>
+              )}
+            >
+              <Dropdown.Item onSelect={() => void navigate('/settings')}>
+                Tenant
+              </Dropdown.Item>
+            </Dropdown>
             <button
               className="icon-button"
               type="button"

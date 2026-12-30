@@ -1,4 +1,5 @@
 import { authFetch } from '../../auth/authFetch'
+import { getApiUrl } from '../../constants'
 
 export interface Service {
   serviceId: number
@@ -27,10 +28,6 @@ export type UpdateServiceInput = Pick<
   Service,
   'title' | 'durationInMinute' | 'state'
 >
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
-).replace(/\/+$/, '')
 
 function isService(value: unknown): value is Service {
   if (typeof value !== 'object' || value === null) {
@@ -61,7 +58,7 @@ async function request(
   path: string,
   init?: RequestInit,
 ): Promise<Response> {
-  const response = await authFetch(`${API_BASE_URL}${path}`, init)
+  const response = await authFetch(getApiUrl(path), init)
   if (!response.ok) {
     const detail = (await response.text()).trim()
     throw new Error(

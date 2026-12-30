@@ -164,6 +164,22 @@
   font-weight: 700;
 }
 
+.user-menu-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.user-menu-toggle:hover {
+  background: #f2f4f7;
+}
+
 .user-copy {
   display: flex;
   flex-direction: column;

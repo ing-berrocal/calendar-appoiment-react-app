@@ -61,8 +61,10 @@ type EditableAppointment = Pick<
   | 'customerId'
   | 'fullName'
   | 'serviceName'
+  | 'serviceId'
+  | 'employeeId'
   | 'status'
-> & { serviceInstanceId: number }
+> & { serviceInstanceId?: number }
 
 function isEditableAppointment(value: unknown): value is EditableAppointment {
   if (typeof value !== 'object' || value === null) {
@@ -77,7 +79,12 @@ function isEditableAppointment(value: unknown): value is EditableAppointment {
     parseAppointmentDate(appointment.date) !== null &&
     typeof appointment.appointmentTime === 'string' &&
     typeof appointment.timeFormatted === 'string' &&
-    typeof appointment.serviceInstanceId === 'number' &&
+    (appointment.serviceInstanceId === undefined ||
+      typeof appointment.serviceInstanceId === 'number') &&
+    (appointment.serviceId === null ||
+      typeof appointment.serviceId === 'number') &&
+    (appointment.employeeId === null ||
+      typeof appointment.employeeId === 'number') &&
     (appointment.customerId === null ||
       typeof appointment.customerId === 'number') &&
     typeof appointment.fullName === 'string' &&
@@ -118,15 +125,6 @@ export function AppointmentFormPage() {
   const { appointmentId: routeAppointmentId } = useParams()
   const isEditMode = routeAppointmentId !== undefined
   const editAppointment = getEditAppointment(location.state, routeAppointmentId)
-  const stateAppointment =
-    typeof location.state === 'object' && location.state !== null
-      ? (location.state as Record<string, unknown>).appointment
-      : null
-  const missingServiceInstance =
-    typeof stateAppointment === 'object' &&
-    stateAppointment !== null &&
-    (stateAppointment as Record<string, unknown>).id === Number(routeAppointmentId) &&
-    typeof (stateAppointment as Record<string, unknown>).serviceInstanceId !== 'number'
   const [customers, setCustomers] = useState<Customer[]>([])
   const [customersLoading, setCustomersLoading] = useState(!isEditMode)
   const [customersError, setCustomersError] = useState('')
@@ -161,9 +159,7 @@ export function AppointmentFormPage() {
   })
   const [formError, setFormError] = useState(
     isEditMode && !editAppointment
-      ? missingServiceInstance
-        ? 'No se puede editar la cita: la API debe proporcionar su instancia de servicio.'
-        : 'No se encontró la cita. Vuelve a la agenda y selecciónala nuevamente.'
+      ? 'No se encontró la cita. Vuelve a la agenda y selecciónala nuevamente.'
       : '',
   )
   const [saving, setSaving] = useState(false)
@@ -203,7 +199,11 @@ export function AppointmentFormPage() {
       : null
   const availabilityLoading = Boolean(availabilityKey && !currentAvailability)
   const matchingEditServices = editAppointment
-    ? services.filter((service) => service.title === editAppointment.serviceName)
+    ? services.filter((service) =>
+        editAppointment.serviceId !== null
+          ? service.serviceId === editAppointment.serviceId
+          : service.title === editAppointment.serviceName,
+      )
     : []
   const editServiceResolutionError =
     isEditMode &&
@@ -224,7 +224,11 @@ export function AppointmentFormPage() {
   }))
 
   const loadServiceInstances = useCallback(
-    async (serviceId: number | null, currentInstanceId: number | null = null) => {
+    async (
+      serviceId: number | null,
+      currentInstanceId: number | null = null,
+      currentEmployeeId: number | null = null,
+    ) => {
       const requestId = ++serviceRequestId.current
       setServiceInstances([])
       setInstancesServiceId(null)
@@ -239,10 +243,24 @@ export function AppointmentFormPage() {
       try {
         const nextInstances = await listServiceInstances(selectedTenant, serviceId)
         if (requestId === serviceRequestId.current) {
+          let instanceId = currentInstanceId
+          if (instanceId === null && currentEmployeeId !== null) {
+            const byEmployee = nextInstances.filter(
+              (instance) => instance.employeeId === currentEmployeeId,
+            )
+            instanceId = (
+              byEmployee.find((instance) => instance.status === 'ACTIVE') ??
+              byEmployee[0]
+            )?.serviceInstanceId ?? null
+            if (instanceId !== null) {
+              const resolvedId = instanceId
+              setForm((current) => ({ ...current, serviceInstanceId: resolvedId }))
+            }
+          }
           const selectableInstances = nextInstances.filter(
             (instance) =>
               instance.status === 'ACTIVE' ||
-              instance.serviceInstanceId === currentInstanceId,
+              instance.serviceInstanceId === instanceId,
           )
           setServiceInstances(selectableInstances)
           setInstancesServiceId(serviceId)
@@ -323,15 +341,20 @@ export function AppointmentFormPage() {
           setServices(availableServices)
 
           if (editAppointment) {
-            const matchingServices = availableServices.filter(
-              (service) => service.title === editAppointment.serviceName,
-            )
+            const matchingServices = editAppointment.serviceId !== null
+              ? availableServices.filter(
+                  (service) => service.serviceId === editAppointment.serviceId,
+                )
+              : availableServices.filter(
+                  (service) => service.title === editAppointment.serviceName,
+                )
             if (matchingServices.length === 1) {
               const serviceId = matchingServices[0].serviceId
               setResolvedEditServiceId(serviceId)
               void loadServiceInstances(
                 serviceId,
-                editAppointment.serviceInstanceId,
+                editAppointment.serviceInstanceId ?? null,
+                editAppointment.employeeId,
               )
             }
           }
@@ -539,8 +562,15 @@ export function AppointmentFormPage() {
       }
 
       if (editAppointment) {
+        if (selectedServiceId === null || selectedInstance?.employeeId == null) {
+          setFormError('La instancia seleccionada no tiene un empleado asignado.')
+          return
+        }
         await updateAppointment(selectedTenant, editAppointment.id, {
-          ...input,
+          date: input.date,
+          appointmentTime: input.appointmentTime,
+          serviceId: selectedServiceId,
+          employeeId: selectedInstance.employeeId,
           ...(editAppointment.customerId !== null
             ? { customerId: editAppointment.customerId }
             : {}),

@@ -1,4 +1,5 @@
 import { authFetch } from '../../auth/authFetch'
+import { getApiUrl } from '../../constants'
 
 export interface Tenant {
   tenant: string
@@ -6,10 +7,6 @@ export interface Tenant {
   email: string
   razonSocial: string
 }
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
-).replace(/\/+$/, '')
 
 function isTenant(value: unknown): value is Tenant {
   if (typeof value !== 'object' || value === null) return false
@@ -23,7 +20,7 @@ function isTenant(value: unknown): value is Tenant {
 
 export async function listMyTenants(signal?: AbortSignal): Promise<Tenant[]> {
   const response = await authFetch(
-    `${API_BASE_URL}/api/tenant-users/users/me/tenants`,
+    getApiUrl('/api/tenant-users/users/me/tenants'),
     { signal },
   )
   if (!response.ok) {
